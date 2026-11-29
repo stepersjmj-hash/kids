@@ -238,6 +238,7 @@
   #syncStatus.warn i { background:#f5b84a; }
   #syncStatus span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #syncStatus b { display:none; font-weight:400; }
+  #syncStatus.idle { display:none; }   /* PC: 로그인 전엔 줄을 숨김 — '로그인하면 동기화' 안내는 아래 도움말(#hint)로 옮김 (2026-11-29) */
   /* 붙여넣기 카드 */
   #add { display:flex; flex-direction:column; gap:10px; padding:14px; border-radius:20px; background:var(--accent); }
   #add label { font:400 16px/22px var(--jua); padding-top:2px; color:#fff; }
@@ -519,6 +520,7 @@
     #syncStatus.on { color:var(--ok-text); }
     #syncStatus span { display:none; }
     #syncStatus b { display:inline; }
+    #syncStatus.idle { display:flex; }   /* 폰은 '로그인 안 함' 알약 그대로 */
     #btnGoogle { width:34px; padding:0; justify-content:center; }
     #gLabel { display:none; }
     #add label { font-size:17px; }
@@ -601,7 +603,7 @@
   <header>
     <div id="titleRow">
       <h1><span class="ph">하이쮸 플레이어</span></h1>
-      <div id="syncStatus"><i></i><span id="syncText">로그인하면 구글 드라이브로 폰·TV와 목록이 맞춰집니다</span><b id="syncShort">로그인 안 함</b></div>
+      <div id="syncStatus" class="idle"><i></i><span id="syncText"></span><b id="syncShort">로그인 안 함</b></div>
       <button id="btnGoogle" title="로그인: 드라이브 동기화 + 좋아요·재생목록 가져오기"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg><img id="gAvatar" alt="" hidden referrerpolicy="no-referrer"><span id="gLabel">Google 로그인</span></button>
     </div>
     <div id="add">
@@ -625,6 +627,7 @@
     <button id="hintToggle" title="단축키·북마크 안내 접기/펼치기"><span>단축키 · 도움말</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
     <div class="keys"><span>Space 재생</span><span>←/→ 이전·다음</span><span>L 반복</span><span>S 랜덤</span><span>T TV 모드</span><span>F 전체화면</span></div>
     <div class="bm" id="bookmarkHint"><span>유튜브에서 바로 추가:</span><a id="bookmarklet" href="javascript:(()=>{window.open('https://stepersjmj-hash.github.io/kids/?add='+encodeURIComponent(location.href),'_blank')})()" onclick="event.preventDefault(); toast('클릭하지 말고 북마크바로 끌어다 놓으세요', 3000)">재생목록에 추가</a><span>← 북마크바로 끌기</span></div>
+    <div>Google 로그인하면 구글 드라이브로 폰·PC·TV 의 목록이 맞춰집니다</div>
     <div>재생목록 연결: <code>?pl=재생목록ID</code> · 원격 JSON 목록: <code>?list=JSON주소</code></div>
   </div>
 </aside>
