@@ -156,6 +156,7 @@ eelsnap\` 에 덮어쓰고
   재생: `playIndex` 가 nas 면 `playNas`(유튜브 stopVideo + `#player-wrap.nas` 로 yt 숨김, 시작 시각은 `#t=초`), 아니면 `nasStop` 후 기존 경로. **플레이어 조작은 `ctl()`**(nasOn 이면 `VID` = 유튜브와 같은 이름의 video 래퍼) —
   진행 막대·스크럽·seekByTotal·togglePlay·applyRate·openStart 가 이걸 씀. 활성 유튜브의 onStateChange/onError 는 nasOn 이면 무시, 미리 받기는 다음이 nas 면 대기 플레이어 비움.
   video 이벤트: playing(덮개 숨김·속도·미리 받기)·ended(다음)·error(bad 표시 후 건너뜀). 썸네일 404 는 document error 캡처로 기본 그림(NAS_NOTHUMB). 목록 행은 mp3 다운 대신 'NAS'
+- 도구 줄(#tools: 유튜브에서 가져오기·JSON…)·카테고리 탭(#cats)은 PC·폰 모두 **한 줄 가로 스크롤**(2026-11-29, 스크롤바 숨김, 자식 flex:none, #cats 는 위아래 3px 여백으로 .drop 링 안 잘리게, 폰은 화면 끝까지 -20px). PC 는 세로 휠을 옆으로 바꾸는 wheel 리스너(넘칠 때만)
 - 폰 입력란(#urlInput)은 글자 16px — iOS 사파리는 16px 미만 input 에 포커스하면 화면을 확대함
 - 높이는 `100dvh` (iOS 사파리 100vh 는 툴바 뒤까지 포함돼 목록 마지막 줄이 가려짐). 스크롤 영역(#list, #tvItems)은 flex 자식이라 `min-height:0` 필수
 - 디자인: `:root` 토큰(크림 배경 `--bg`, 빨강 `--accent`, 포커스 `--focus`…)과 글꼴 Jua(제목·칩·번호, `padding-top:2px` 로 세로 보정)·Gowun Dodum(본문).

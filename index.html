@@ -246,8 +246,12 @@
   #add input::placeholder { color:var(--sub); }
   #btnAdd { height:44px; padding:2px 18px 0; border-radius:12px; background:var(--text); color:#fff; font:400 16px/22px var(--jua); flex:none; }
   #btnTools { display:none; }
-  #tools { display:flex; flex-wrap:wrap; gap:6px; }
-  #tools button { height:30px; display:inline-flex; align-items:center; padding:0 12px; border-radius:999px; background:#fff; border:1px solid var(--line); font:400 12px/1 var(--gowun); }
+  /* 도구(가져오기…)·카테고리 탭: 한 줄로 두고 넘치면 가로 스크롤 (2026-11-29). 스크롤바는 숨기고 PC 는 마우스 휠로도 옆으로 */
+  #tools, #cats { flex-wrap:nowrap !important; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; }
+  #tools::-webkit-scrollbar, #cats::-webkit-scrollbar { display:none; }
+  #tools > *, #cats > * { flex:none; }
+  #tools { display:flex; gap:6px; }
+  #tools button { height:30px; white-space:nowrap; display:inline-flex; align-items:center; padding:0 12px; border-radius:999px; background:#fff; border:1px solid var(--line); font:400 12px/1 var(--gowun); }
   #tools button:hover { background:#fff3dc; }
   #tools #btnClear { color:var(--danger); border-color:#f3c9c3; }
   #tools #btnClear:hover { background:#fff0ee; }
@@ -362,7 +366,7 @@
   #btnNas svg { width:16px; height:16px; margin-top:-2px; color:var(--accent); }
   #btnNas:hover { background:#fff3dc; }
   #btnNas:disabled { opacity:.6; pointer-events:none; }
-  #cats { display:flex; flex-wrap:wrap; gap:6px; }
+  #cats { display:flex; gap:6px; padding:3px 0; margin:-3px 0; }   /* 위아래 3px: 끌어 놓을 때 .drop 링이 잘리지 않게 */
   #cats:empty { display:none; }
   .tab { height:34px; display:inline-flex; align-items:center; gap:6px; padding:2px 14px 0; border-radius:999px; background:#fff; border:1px solid var(--line); font:400 15px/1 var(--jua); white-space:nowrap; flex:none; }
   .tab b { font:600 11px/1 var(--num); color:var(--sub); margin-top:-2px; }
@@ -515,7 +519,7 @@
     #add input { font-size:16px; }   /* 아이폰 사파리: 16px 미만이면 포커스 때 화면이 확대됨 */
     #btnTools { display:inline-flex; align-self:flex-start; height:30px; align-items:center; padding:0 12px; border-radius:999px; background:#fff; border:1px solid var(--line); font:400 12px/1 var(--gowun); margin-top:-4px; }
     #tools, #link { display:none; }
-    #cats { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 -20px; padding:0 20px; }   /* 폰: 가로로 밀어 보기 */
+    #cats, #tools { margin:-3px -20px; padding:3px 20px; }   /* 폰: 화면 끝까지 밀어 보기 */
     #cats::-webkit-scrollbar { display:none; }
     .item .t .cg { height:24px; font-size:13px; }
     .item .t .sub .dl { height:24px; padding:0; }
@@ -2005,6 +2009,11 @@ function deleteAndContinue(i){
   const j = nextId ? items.findIndex(x => x.id === nextId) : -1;
   if (j >= 0) playIndex(j); else { if (nasOn) nasStop(); else { try { player.stopVideo(); } catch {} } showCover(items.length ? '재생목록에서 영상을 선택하세요' : '목록이 비어 있습니다'); }
 }
+// 한 줄 가로 스크롤 줄(#tools·#cats): PC 마우스 휠(세로)을 옆으로 굴리기로 바꿈 — 넘칠 때만
+for (const el of [$('#tools'), $('#cats')]) el.addEventListener('wheel', e => {
+  if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  el.scrollLeft += e.deltaY; e.preventDefault();
+}, { passive: false });
 $('#btnTools').onclick = () => { const on = document.body.classList.toggle('tools-open'); $('#btnTools').textContent = on ? '도구 닫기' : '도구 보기'; };
 $('#btnClearBad').onclick = () => { items = items.filter(x=>!x.bad); idx = -1; save(); rebuildOrder(); render(); };
 $('#btnClear').onclick = () => { if (confirm('재생목록을 모두 지울까요?')) { items=[]; idx=-1; save(); rebuildOrder(); render(); } };
