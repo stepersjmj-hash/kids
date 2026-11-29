@@ -295,6 +295,13 @@
   #hint .bm { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   #bookmarklet { height:26px; display:inline-flex; align-items:center; padding:0 10px; border-radius:8px; background:#fff; border:1px dashed #d9c3a0; color:var(--text); text-decoration:none; }
   #hint code { font-family:var(--num); }
+  /* 접기 (2026-11-29): 머리 줄만 남김, 상태는 기기별 settings.hintClosed */
+  #hintToggle { align-self:flex-start; display:inline-flex; align-items:center; gap:4px; margin:-4px 0 -2px -6px; padding:2px 6px; border-radius:8px; font:400 12px/18px var(--gowun); color:#8a7258; }
+  #hintToggle:hover { background:#fff3dc; color:var(--text); }
+  #hintToggle svg { width:12px; height:12px; transition:transform .15s; }
+  #hint.closed { padding-bottom:10px; }
+  #hint.closed > :not(#hintToggle) { display:none; }
+  #hint.closed #hintToggle svg { transform:rotate(180deg); }
   #plLoader { position:fixed; left:-9999px; top:0; width:320px; height:180px; }
   /* Google 가져오기 모달 */
   #gModal { position:fixed; inset:0; background:rgba(43,33,24,.45); display:flex; align-items:center; justify-content:center; z-index:10; }
@@ -615,6 +622,7 @@
   </header>
   <div id="list"></div>
   <div id="hint">
+    <button id="hintToggle" title="단축키·북마크 안내 접기/펼치기"><span>단축키 · 도움말</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
     <div class="keys"><span>Space 재생</span><span>←/→ 이전·다음</span><span>L 반복</span><span>S 랜덤</span><span>T TV 모드</span><span>F 전체화면</span></div>
     <div class="bm" id="bookmarkHint"><span>유튜브에서 바로 추가:</span><a id="bookmarklet" href="javascript:(()=>{window.open('https://stepersjmj-hash.github.io/kids/?add='+encodeURIComponent(location.href),'_blank')})()" onclick="event.preventDefault(); toast('클릭하지 말고 북마크바로 끌어다 놓으세요', 3000)">재생목록에 추가</a><span>← 북마크바로 끌기</span></div>
     <div>재생목록 연결: <code>?pl=재생목록ID</code> · 원격 JSON 목록: <code>?list=JSON주소</code></div>
@@ -2018,6 +2026,9 @@ $('#btnNext').onclick = () => step(1);
 $('#btnPlay').onclick = togglePlay;
 $('#btnLoop').onclick = () => { settings.loop=!settings.loop; save(); render(); preloadNext(); toast(settings.loop ? '반복 켜짐 — 끝나면 처음부터 다시' : '반복 꺼짐 — 마지막 영상에서 멈춤', 1800); };
 $('#btnRate').onclick = cycleRate;
+// PC 목록 아래 단축키·도움말: 접기/펼치기, 기기별로 기억
+const paintHint = () => $('#hint').classList.toggle('closed', !!settings.hintClosed);
+$('#hintToggle').onclick = () => { if (settings.hintClosed) delete settings.hintClosed; else settings.hintClosed = true; saveSettings(); paintHint(); };
 $('#btnMark').onclick = () => {
   const it = items[idx]; if (!it) return;
   let t = 0; try { t = Math.floor(ctl().getCurrentTime() || 0); } catch {}
@@ -2487,6 +2498,7 @@ remoteLoop();
 
 /* ---------- 시작 ---------- */
 load();
+paintHint();
 applySideW();
 simTvWas = !!settings.tv;
 save._sig = listSig(items);
