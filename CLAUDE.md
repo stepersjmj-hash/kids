@@ -164,6 +164,7 @@ eelsnap\` 에 덮어쓰고
   흉내+터치(아이패드 사파리)는 로그인 칩 없음. 전체화면 해제는 `body.touch.full #fsExit`. 3연타 삭제·● 2초 순서 바꾸기는 키 입력에서만 오므로 터치엔 원래 없음.
   함정: 820px 이하 폰 CSS 가 좁은 앱 화면에도 걸림(로고 숨김 등) — 폰 전용 `#bar { position:relative }` 는 `body:not(.app)` 로 묶어 앱의 전체화면 버튼 위치를 지킴
 - v3 폰 바(≤820px): 양옆 버튼 32px·gap 4, 속도 36px, 가운데 gap 8 → 390px 에서 양옆 108px 안·재생 버튼이 화면 정중앙. v3 PC 머리(≥821px): 빈 h1 숨김, #syncStatus flex:1 로 로그인 버튼과 한 줄(로그인 전 .idle 은 숨김 → 버튼만 오른쪽)
+- TV 골라 보기 카테고리 탭 `#tvCats` 도 overflow-x:auto(2026-12-05, 전엔 hidden 이라 아이패드·마우스로 못 밀었음) + 휠·`.more` 흐림 — 리모컨은 tvRender 가 고른 탭으로 scrollLeft 맞춤
 - v3 #tools·#cats 가 넘치고 오른쪽에 더 있으면 `.more` → mask-image 로 오른쪽 끝 흐림(`paintMore`: scroll·resize·render 때). 목록 행 재생 불가 문구는 '재생 불가'
 - 폰 입력란(#urlInput)은 글자 16px — iOS 사파리는 16px 미만 input 에 포커스하면 화면을 확대함
 - 높이는 `100dvh` (iOS 사파리 100vh 는 툴바 뒤까지 포함돼 목록 마지막 줄이 가려짐). 스크롤 영역(#list, #tvItems)은 flex 자식이라 `min-height:0` 필수

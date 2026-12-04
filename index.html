@@ -456,7 +456,9 @@
   #tvHead h2 { flex:1; min-width:0; margin:0; font:400 calc(36 * var(--u)) / calc(40 * var(--u)) var(--jua); padding-top:calc(4 * var(--u)); white-space:nowrap; }
   #tvChips { display:flex; gap:calc(10 * var(--u)); flex:none; }
   /* 카테고리 탭 (카테고리가 있으면 '뭐 볼까?' 대신). 칩 줄과 같은 ←/→ 이동 */
-  #tvCats { flex:1; min-width:0; display:flex; gap:calc(8 * var(--u)); overflow:hidden; padding:calc(8 * var(--u)); margin:calc(-8 * var(--u)); }
+  #tvCats { flex:1; min-width:0; display:flex; gap:calc(8 * var(--u)); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; padding:calc(8 * var(--u)); margin:calc(-8 * var(--u)); }   /* 넘치면 옆으로 밀기·휠 (리모컨은 고른 탭으로 자동 스크롤) */
+  #tvCats::-webkit-scrollbar { display:none; }
+  #tvCats.more { -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent); mask-image:linear-gradient(90deg,#000 85%,transparent); }
   #tvCats[hidden] { display:none; }
   #tvCats .tab { height:calc(44 * var(--u)); padding:calc(3 * var(--u)) calc(18 * var(--u)) 0; gap:calc(6 * var(--u)); border-width:calc(1 * var(--u)); font-size:calc(22 * var(--u)); }
   #tvCats .tab b { font-size:calc(13 * var(--u)); margin-top:calc(-2 * var(--u)); }
@@ -2037,12 +2039,12 @@ function deleteAndContinue(i){
   const j = nextId ? items.findIndex(x => x.id === nextId) : -1;
   if (j >= 0) playIndex(j); else { if (nasOn) nasStop(); else { try { player.stopVideo(); } catch {} } showCover(items.length ? '재생목록에서 영상을 선택하세요' : '목록이 비어 있습니다'); }
 }
-// 한 줄 가로 스크롤 줄(#tools·#cats): PC 마우스 휠(세로)을 옆으로 굴리기로 바꿈 — 넘칠 때만
+// 한 줄 가로 스크롤 줄(#tools·#cats·TV 골라 보기 #tvCats): PC 마우스 휠(세로)을 옆으로 굴리기로 바꿈 — 넘칠 때만
 // 넘치고 오른쪽에 더 남았으면 .more (scroll·resize·render 때)
-function paintMore(){ for (const el of [$('#tools'), $('#cats')]) el.classList.toggle('more', el.scrollWidth > el.clientWidth + 4 && el.scrollLeft + el.clientWidth < el.scrollWidth - 4); }
-for (const el of [$('#tools'), $('#cats')]) el.addEventListener('scroll', paintMore, { passive: true });
+function paintMore(){ for (const el of [$('#tools'), $('#cats'), $('#tvCats')]) el.classList.toggle('more', el.scrollWidth > el.clientWidth + 4 && el.scrollLeft + el.clientWidth < el.scrollWidth - 4); }
+for (const el of [$('#tools'), $('#cats'), $('#tvCats')]) el.addEventListener('scroll', paintMore, { passive: true });
 addEventListener('resize', paintMore);
-for (const el of [$('#tools'), $('#cats')]) el.addEventListener('wheel', e => {
+for (const el of [$('#tools'), $('#cats'), $('#tvCats')]) el.addEventListener('wheel', e => {
   if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
   el.scrollLeft += e.deltaY; e.preventDefault();
 }, { passive: false });
@@ -2278,6 +2280,7 @@ function tvRender(){
   // 탭이 많아 넘치면 고른 탭이 보이게
   const selTab = tc.querySelector('.sel') || tc.querySelector('.on');
   if (selTab) { const l = selTab.offsetLeft - tc.offsetLeft; if (l + selTab.offsetWidth > tc.clientWidth + tc.scrollLeft || l < tc.scrollLeft) tc.scrollLeft = Math.max(0, l - 16); }
+  paintMore();
   const grid = $('#tvItems'); grid.innerHTML = '';
   const vis = view();   // tvSel·tvMove·번호는 이 카테고리 안에서의 위치
   const pages = Math.max(1, Math.ceil(vis.length / TV_PAGE));
