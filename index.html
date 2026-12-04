@@ -199,6 +199,16 @@
   html.sim body { display:flex; align-items:center; justify-content:center; background:#111; }
   html.sim body.app #stage { width:calc(960 * var(--u)); height:calc(540 * var(--u)); flex:none; background:var(--bg); }
   html.sim #tvList { inset:auto; left:50%; top:50%; transform:translate(-50%, -50%); width:calc(960 * var(--u)); height:calc(540 * var(--u)); }
+  /* v3 아이패드(앱 모드 + 터치, body.touch): 바깥 띠는 크림색 */
+  html.sim.touch body, body.touch { background:var(--bg); }
+  #pickBtn, #tvClose { display:none; }
+  body.touch #pickBtn { display:flex; position:absolute; right:calc(24 * var(--u)); top:calc(14 * var(--u)); z-index:3; height:calc(34 * var(--u)); padding:0 calc(13 * var(--u)) 0 calc(10 * var(--u)); gap:calc(6 * var(--u)); align-items:center; border-radius:999px; background:#fff; color:var(--text); box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb, 0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(120,80,30,.12); }
+  body.touch #pickBtn svg { width:calc(15 * var(--u)); height:calc(15 * var(--u)); }
+  body.touch #pickBtn span { font:400 calc(14 * var(--u)) / calc(22 * var(--u)) var(--jua); padding-top:calc(2 * var(--u)); }
+  body.touch.full #pickBtn { display:none; }
+  body.touch #tvClose { display:flex; flex:none; width:calc(40 * var(--u)); height:calc(40 * var(--u)); border-radius:50%; background:var(--text); color:#fff; align-items:center; justify-content:center; }
+  body.touch #tvClose svg { width:calc(16 * var(--u)); height:calc(16 * var(--u)); }
+  body.touch.full #fsExit { display:flex; }   /* 터치에선 뒤로 키가 없으니 전체화면 해제 ✕ */
   html.sim body.app #toast { right:calc(50vw - 480 * var(--u) + 24 * var(--u)); bottom:calc(50vh - 270 * var(--u) + 14 * var(--u)); }
   /* TV 앱 전체화면: 영상 틀만 화면 가득 */
   body.full #frame { position:fixed; inset:0; width:auto !important; height:auto !important; aspect-ratio:auto; border:0; border-radius:0; box-shadow:none; margin:0; z-index:5; }
@@ -238,6 +248,8 @@
   #syncStatus.warn i { background:#f5b84a; }
   #syncStatus span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #syncStatus b { display:none; font-weight:400; }
+  /* v3 PC: 빈 h1 은 숨기고 동기화 상태를 로그인 버튼과 한 줄에 (로그인 전엔 상태 줄도 숨김 → 버튼만 오른쪽) */
+  @media (min-width:821px) { #side h1 { display:none; } #titleRow { justify-content:flex-end; flex-wrap:nowrap; } #syncStatus { flex:1; order:0; flex-basis:auto; } }
   #syncStatus.idle { display:none; }   /* PC: 로그인 전엔 줄을 숨김 — '로그인하면 동기화' 안내는 아래 도움말(#hint)로 옮김 (2026-11-29) */
   /* 붙여넣기 카드 */
   #add { display:flex; flex-direction:column; gap:10px; padding:14px; border-radius:20px; background:var(--accent); }
@@ -250,6 +262,7 @@
   #tools, #cats { flex-wrap:nowrap !important; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; }
   #tools::-webkit-scrollbar, #cats::-webkit-scrollbar { display:none; }
   #tools > *, #cats > * { flex:none; }
+  #tools.more, #cats.more { -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent); mask-image:linear-gradient(90deg,#000 85%,transparent); }   /* 넘쳐서 더 있을 때 오른쪽 끝 흐림 */
   #tools { display:flex; gap:6px; }
   #tools button { height:30px; white-space:nowrap; display:inline-flex; align-items:center; padding:0 12px; border-radius:999px; background:#fff; border:1px solid var(--line); font:400 12px/1 var(--gowun); }
   #tools button:hover { background:#fff3dc; }
@@ -505,7 +518,7 @@
     #btnCast svg { width:16px; height:16px; }
     #bar .m { gap:12px; }
     /* 폰: 바 양옆이 꽉 차 있어 영상 틀 오른쪽 아래(진행 막대 위)에 띄움 */
-    #bar { position:relative; } #bar .m { position:static; }
+    body:not(.app) #bar { position:relative; } body:not(.app) #bar .m { position:static; }   /* 앱 모드는 TV 와 같은 배치(좁은 창의 아이패드 세로 등) */
     #btnMark { position:absolute; left:auto; right:10px; top:auto; bottom:calc(100% + 36px); transform:none; height:32px; font-size:13px; padding:2px 10px 0 8px; }
     .rb { width:36px; height:36px; padding-bottom:3px; box-shadow:inset 0 -3px 0 var(--btn-depth), 0 4px 10px rgba(120,80,30,.12); } .rb svg { width:16px; height:16px; }
     #btnPlay { width:46px; height:46px; padding-bottom:0; box-shadow:inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 0 var(--accent-dark); } #btnPlay svg { width:21px; height:21px; }
@@ -521,6 +534,11 @@
     #syncStatus span { display:none; }
     #syncStatus b { display:inline; }
     #syncStatus.idle { display:flex; }   /* 폰은 '로그인 안 함' 알약 그대로 */
+    /* v3: 왼쪽 반복·랜덤·속도가 가운데 버튼과 겹치지 않게 (390px 에서 양옆 108px 안) */
+    #bar .l, #bar .r { gap:4px; }
+    #btnFull, #btnReload, #btnLoop, #btnShuffle, #btnLoop.on, #btnShuffle.on, #btnCast { width:32px; height:32px; }
+    #btnRate { height:32px; min-width:36px; padding:0 6px 3px; }
+    #bar .m { gap:8px; }
     #btnGoogle { width:34px; padding:0; justify-content:center; }
     #gLabel { display:none; }
     #add label { font-size:17px; }
@@ -563,6 +581,7 @@
 <body>
 
 <div id="stage">
+  <button id="pickBtn" title="골라 보기"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/></svg><span>골라 보기</span></button>
   <div id="logo"><img src="logo.png" alt=""><span>하이쮸 <br>플레이어</span><i class="sp"></i>
     <button id="btnTv" class="chip" title="TV 모드: 목록 숨김 (T)"><span>TV 모드</span></button>
     <button id="btnApp" class="chip" title="TV 앱 화면 미리보기 (?app=1)"><span>앱 모드</span></button>
@@ -634,7 +653,7 @@
 
 <div id="toast"></div>
 <div id="tvList" hidden>
-  <div id="tvHead"><h2>뭐 볼까?</h2><div id="tvCats" hidden></div><div id="tvChips"></div></div>
+  <div id="tvHead"><h2>뭐 볼까?</h2><div id="tvCats" hidden></div><div id="tvChips"></div><button id="tvClose" title="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="tvItems"></div>
   <div id="tvPages"></div>
 </div>
@@ -701,6 +720,9 @@ if (typeof window.KidsTV === 'undefined' && new URLSearchParams(location.search)
 }
 const TVAPP = typeof window.KidsTV !== 'undefined';
 const SIM = document.documentElement.classList.contains('sim');   // ?app=1 흉내 모드 (설정의 tv 값을 저장하지 않아 PC 화면을 오염시키지 않음)
+// v3: 앱 모드 + 터치 기기(아이패드 ?app=1) → body.touch. iPadOS 사파리는 데스크톱 UA 라 maxTouchPoints 로 판정
+const TOUCHAPP = TVAPP && (matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1);
+const touchUI = () => TOUCHAPP;
 // Google Cloud 콘솔 > kids-player > 클라이언트 의 웹 클라이언트 ID (공개돼도 되는 값)
 const GOOGLE_CLIENT_ID = '1096780537185-l0sv1gm1j2b0hvnu401ttnm274lun102.apps.googleusercontent.com';
 
@@ -1266,7 +1288,7 @@ function render(){
       <div class="grip"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <span class="n">${p+1}</span>
       <span class="thw"><img src="${thumb(it.id)}" alt="" draggable="false">${rateOf(it) !== 1 ? `<b class="rt" title="재생 속도">${rateOf(it)}x</b>` : ''}</span>
-      <div class="t"><em>${esc(it.title||it.id)}</em><div class="sub">${cg}${it.bad ? '<small>재생 불가 · 건너뜀</small>' : isNas(it) ? '<small>NAS</small>' : `<button class="dl" title="소리만 mp3(128k) 로 내려받기${startOf(it) ? ` — ${fmt(startOf(it))} 부터` : ''}">mp3 다운</button>`}</div></div>
+      <div class="t"><em>${esc(it.title||it.id)}</em><div class="sub">${cg}${it.bad ? '<small>재생 불가</small>' : isNas(it) ? '<small>NAS</small>' : `<button class="dl" title="소리만 mp3(128k) 로 내려받기${startOf(it) ? ` — ${fmt(startOf(it))} 부터` : ''}">mp3 다운</button>`}</div></div>
       <button class="st${startOf(it) ? ' set' : ''}" title="시작 시각: 이 영상을 여기서부터 재생">${ICON.clock}${startOf(it) ? `<span>${fmt(startOf(it))}</span>` : ''}</button>
       <button class="del" title="삭제">${ICON.x}</button>
       <div class="swipeBg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg><span>삭제</span></div>`;
@@ -1289,7 +1311,7 @@ function render(){
     el.appendChild(d);
   });
   if (!vis.length && items.length) el.innerHTML = `<div class="listEmpty">'${esc(curCat())}' 에 아직 영상이 없어요<br>이 탭을 고른 채 링크를 넣거나, 영상의 카테고리 버튼으로 옮기세요</div>`;
-  renderCats();
+  renderCats(); if (typeof paintMore === 'function') paintMore();
   $('#nowTitle').textContent = idx>=0 && items[idx] ? (items[idx].title||items[idx].id) : '—';
   $('#btnLoop').classList.toggle('on', settings.loop);
   $('#btnShuffle').classList.toggle('on', settings.shuffle);
@@ -1334,7 +1356,7 @@ function renderTvSide(){
   $('#tvSideCount').textContent = `${vis.length}개` + (settings.shuffle ? ' · 랜덤 순서' : '');
   list.innerHTML = vis.length ? vis.map((i, p) => {
     const it = items[i];
-    return `<div class="tsi${i === idx ? ' cur' : ''}${it.bad ? ' bad' : ''}${p === sideSel ? ' kf' : ''}" data-p="${p}"><b class="n">${p + 1}</b><span>${esc(it.title || it.id)}</span></div>`;
+    return `<div class="tsi${i === idx ? ' cur' : ''}${it.bad ? ' bad' : ''}${p === sideSel && !touchUI() ? ' kf' : ''}" data-p="${p}"><b class="n">${p + 1}</b><span>${esc(it.title || it.id)}</span></div>`;
   }).join('') : `<div class="tsEmpty">${items.length ? '이 카테고리에 영상이 없어요' : '목록이 비어 있어요'}</div>`;
   if (sideSel >= vis.length) { sideSel = vis.length - 1; if (sideSel < 0) { setTimeout(barMark, 0); } else list.children[sideSel].classList.add('kf'); }   // 지워져 줄었으면 마지막 줄로, 비면 바로
   const cur = list.querySelector('.kf') || list.querySelector('.cur');   // 리모컨으로 고르는 중이면 고른 줄을 가운데로
@@ -2016,6 +2038,10 @@ function deleteAndContinue(i){
   if (j >= 0) playIndex(j); else { if (nasOn) nasStop(); else { try { player.stopVideo(); } catch {} } showCover(items.length ? '재생목록에서 영상을 선택하세요' : '목록이 비어 있습니다'); }
 }
 // 한 줄 가로 스크롤 줄(#tools·#cats): PC 마우스 휠(세로)을 옆으로 굴리기로 바꿈 — 넘칠 때만
+// 넘치고 오른쪽에 더 남았으면 .more (scroll·resize·render 때)
+function paintMore(){ for (const el of [$('#tools'), $('#cats')]) el.classList.toggle('more', el.scrollWidth > el.clientWidth + 4 && el.scrollLeft + el.clientWidth < el.scrollWidth - 4); }
+for (const el of [$('#tools'), $('#cats')]) el.addEventListener('scroll', paintMore, { passive: true });
+addEventListener('resize', paintMore);
 for (const el of [$('#tools'), $('#cats')]) el.addEventListener('wheel', e => {
   if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
   el.scrollLeft += e.deltaY; e.preventDefault();
@@ -2067,7 +2093,7 @@ let barIdx = 1;   // 시작은 ⏯
 function barButtons(){ return [...document.querySelectorAll('#bar button')].filter(b => b.offsetParent !== null); }
 function barMark(){
   const bs = barButtons(); barIdx = Math.max(0, Math.min(bs.length - 1, barIdx));
-  bs.forEach((b, i) => b.classList.toggle('kfocus', i === barIdx));
+  bs.forEach((b, i) => b.classList.toggle('kfocus', i === barIdx && !touchUI()));
 }
 // TV 앱 ←/→: 한 번 = 기존 동작(버튼 이동 / 전체화면에선 이전·다음), 빠르게 두 번 = 10초, 세 번 = 30초, 그 뒤 한 번마다 +10초.
 // 두 번째 누름을 기다려야 하므로 한 번 누르기는 ARROW_WAIT 만큼 늦게 실행된다
@@ -2220,7 +2246,7 @@ function tvChips(){
     { label: '도움말', title: '리모컨 사용법', keep: true, run: () => showHelp() },
     { label: '새로고침', title: '최신 목록·최신 버전 받기', run: () => TVAPP && KidsTV.reload ? KidsTV.reload() : location.reload() },
   ];
-  if (TVAPP) c.push(loggedIn()
+  if (TVAPP && !(SIM && TOUCHAPP)) c.push(loggedIn()
     ? { label: '로그아웃', img: gProfile && gProfile.picture, title: accountText(), keep: true, run: () => logout() }   // 프로필 사진 + 로그아웃, 칩은 '로그인' 으로 바뀜
     : { label: '로그인', run: () => KidsTV.login() });
   return c;
@@ -2234,7 +2260,7 @@ function tvRender(){
   h2.hidden = showCats; tc.hidden = !showCats;
   chips.forEach((c, k) => {
     const b = document.createElement('button');
-    const sel = tvSel < 0 && k === tvChip ? ' sel' : '';
+    const sel = tvSel < 0 && k === tvChip && !touchUI() ? ' sel' : '';
     if (c.cat) {
       b.className = 'tab' + (c.on ? ' on' : '') + sel;
       b.innerHTML = `<span>${esc(c.label)}</span><b>${c.count}</b>`;
@@ -2259,7 +2285,7 @@ function tvRender(){
   tvPage = Math.min(tvPage, pages - 1);
   vis.slice(tvPage * TV_PAGE, (tvPage + 1) * TV_PAGE).forEach((i, k) => {
     const p = tvPage * TV_PAGE + k, it = items[i], d = document.createElement('div');
-    d.className = 'tvi' + (p === tvSel ? ' sel' : '') + (i === idx ? ' cur' : '') + (it.bad ? ' bad' : '') + (p === tvMove ? ' moving' : '');
+    d.className = 'tvi' + (p === tvSel && !touchUI() ? ' sel' : '') + (i === idx ? ' cur' : '') + (it.bad ? ' bad' : '') + (p === tvMove ? ' moving' : '');
     d.innerHTML = `<div class="th"><img src="${thumb(it.id)}" alt=""><b class="n">${p + 1}</b>${startOf(it) || rateOf(it) !== 1 ? `<i class="st">${[startOf(it) ? '⏱ ' + fmt(startOf(it)) : '', rateOf(it) !== 1 ? rateOf(it) + 'x' : ''].filter(Boolean).join(' · ')}</i>` : ''}</div><span>${esc(it.title || it.id)}</span>`;
     d.onclick = () => { tvHide(); playIndex(i); };
     grid.appendChild(d);
@@ -2267,7 +2293,7 @@ function tvRender(){
   if (!items.length) grid.innerHTML = '<div class="tvEmpty">목록이 비어 있습니다 — 휴대폰에서 영상을 추가하세요</div>';
   else if (!vis.length) grid.innerHTML = `<div class="tvEmpty">'${esc(curCat())}' 에는 아직 영상이 없어요 — 휴대폰에서 넣어 주세요</div>`;
   const pg = $('#tvPages'); pg.innerHTML = '';
-  if (pages > 1) for (let p = 0; p < pages; p++) { const i = document.createElement('i'); if (p === tvPage) i.className = 'now'; pg.appendChild(i); }
+  if (pages > 1) for (let p = 0; p < pages; p++) { const i = document.createElement('i'); if (p === tvPage) i.className = 'now'; i.onclick = () => tvGoPage(p); pg.appendChild(i); }
 }
 // 골라 보기 순서 바꾸기: 가운데 2초 → 고른 영상을 들고(.moving) ◀▶▲▼ 로 한 칸·한 줄씩 옮김, ● 확정, ↩ 취소(원래 순서로)
 let tvMove = -1, tvMoveSnap = null, tvMoveId = null;
@@ -2301,6 +2327,24 @@ function tvShow(){
   tvChip = cats.length ? ['', ...cats].indexOf(curCat()) : 0;   // 칩 줄로 올라가면 지금 카테고리 탭부터
   $('#tvList').hidden = false; tvRender();
 }
+// v3 터치: 페이지 이동(스와이프·점 탭). tvRender 가 tvSel 로 페이지를 정하므로 그 페이지 첫 영상으로 옮김
+function tvGoPage(p){
+  const n = view().length, pages = Math.max(1, Math.ceil(n / TV_PAGE));
+  p = Math.max(0, Math.min(pages - 1, p)); if (p === tvPage && tvSel >= 0) return;
+  tvPage = p; tvSel = n ? p * TV_PAGE : -1; tvRender();
+}
+{
+  let x0 = null, y0 = 0;
+  const g = $('#tvItems');
+  g.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  g.addEventListener('touchend', e => {
+    if (x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { g._swiped = true; setTimeout(() => { g._swiped = false; }, 350); tvGoPage(tvPage + (dx < 0 ? 1 : -1)); }
+  });
+  g.addEventListener('click', e => { if (g._swiped) { e.stopPropagation(); e.preventDefault(); } }, true);   // 밀고 난 뒤의 탭으로 재생되지 않게
+}
+$('#pickBtn').onclick = () => tvShow();
+$('#tvClose').onclick = () => window.kidsTvBack();   // 도움말 → 골라 보기 → 전체화면 순서로 닫기
 function tvHide(){ if (tvMove >= 0) { tvMove = -1; tvMoveSnap = null; } $('#tvList').hidden = true; }
 function tvKey(k){
   const vis = view(), n = vis.length, C = tvChips().length;
@@ -2512,6 +2556,7 @@ if (plParam) settings.pl = extractPlaylistId(plParam) || plParam;
 if (remote) loadRemote(remote); else if (settings.pl) syncPlaylist(); else fillTitles();
 if (new URLSearchParams(location.search).get('tv')==='1' || TVAPP) settings.tv = true;
 if (TVAPP) document.body.classList.add('app');
+if (TOUCHAPP) { document.body.classList.add('touch'); document.documentElement.classList.add('touch'); }
 if (TVAPP) setTimeout(barMark, 0);
 rebuildOrder(); render();
 initGoogle();

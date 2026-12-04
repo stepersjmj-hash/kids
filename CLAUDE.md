@@ -16,7 +16,7 @@ eelsnap\` 에 덮어쓰고
   github.io(https) 에서 http://127.0.0.1 fetch 는 크롬이 허용(localhost 는 mixed content 예외). TV(body.app) 엔 목록 행이 없어 버튼 없음
 - `tv.html` — TV 앱 APK 로 넘어가는 짧은 주소(`/kids/tv`, meta refresh + location.replace). Downloader 에 치기 쉽게
 - `privacy.html` — 개인정보처리방침 (OAuth 동의 화면 프로덕션 게시에 필요. 브랜딩 페이지의 개인정보처리방침 URL = https://stepersjmj-hash.github.io/kids/privacy.html)
-- `design_handoff_kids_1b/` — "아이 손" 리디자인 시안·핸드오프(README 에 토큰·치수 확정값, `CHANGES-v2.md` 가 2026-10-28 수정분). git 에는 안 올림. 화면을 고칠 땐 이 문서 기준.
+- `design_handoff_kids_1b/` — "아이 손" 리디자인 시안·핸드오프(README 에 토큰·치수 확정값, `CHANGES-v2.md` 가 2026-10-28 수정분, `CHANGES-v3.md` 가 2026-12-05 반영분 — 아이패드 터치·폰 바 겹침·PC 머리·스크롤 흐림·'재생 불가'). git 에는 안 올림. 화면을 고칠 땐 이 문서 기준.
   v2 의 2절(TV 골라 보기 칩을 반복·로그인만 남기기)은 **적용 안 함** — 랜덤·새로고침·도움말 칩은 사용자가 직접 요청한 것이고 랜덤은 기기별 설정이라 TV 에서 꺼야 함
 - `playlist.json` — `?list=` 로 불러오는 공유 목록 (`[{id,title,start?}]`)
 - `README.md` — 사용자용 사용법
@@ -158,6 +158,13 @@ eelsnap\` 에 덮어쓰고
   video 이벤트: playing(덮개 숨김·속도·미리 받기)·ended(다음)·error(bad 표시 후 건너뜀). 썸네일 404 는 document error 캡처로 기본 그림(NAS_NOTHUMB). 목록 행은 mp3 다운 대신 'NAS'
 - 도구 줄(#tools: 유튜브에서 가져오기·JSON…)·카테고리 탭(#cats)은 PC·폰 모두 **한 줄 가로 스크롤**(2026-11-29, 스크롤바 숨김, 자식 flex:none, #cats 는 위아래 3px 여백으로 .drop 링 안 잘리게, 폰은 화면 끝까지 -20px). PC 는 세로 휠을 옆으로 바꾸는 wheel 리스너(넘칠 때만)
 - PC 목록 아래 단축키·북마클릿 안내(#hint, 폰은 숨김): 맨 위 `#hintToggle` '단축키 · 도움말 ^' 로 접기/펼치기(2026-11-29) — `#hint.closed` 면 머리 줄만, 상태는 기기별 `settings.hintClosed`(load() 뒤 `paintHint()`). '로그인하면 드라이브로 목록이 맞춰집니다' 안내도 여기 한 줄(2026-11-29) — 그래서 #syncStatus 는 처음 `.idle`(PC 는 숨김, 폰은 '로그인 안 함' 알약 그대로)이고 `setSyncStatus` 가 className 을 바꾸면 나타남
+- v3 아이패드(2026-12-05): `TOUCHAPP` = 앱 모드(TVAPP, 흉내 포함) && (pointer:coarse || maxTouchPoints>1 — iPadOS 사파리는 데스크톱 UA) → `body.touch`·`html.touch`(바깥 띠 크림색).
+  `#pickBtn`(#stage 안, #bar 밖 — barButtons 순서에 안 낌, 오른쪽 위 right 24u top 14u) = `tvShow()`, `#tvClose`(#tvChips 밖·뒤 — tvChips 순환에 안 낌) = `kidsTvBack()`. 둘 다 body.touch 에서만 보임.
+  `touchUI()` 면 포커스 링(.kfocus·.sel·.tsi.kf)을 아예 안 붙임(barMark·tvRender·renderTvSide). 골라 보기 `#tvItems` 터치 스와이프(가로 60px 넘고 세로보다 클 때) → `tvGoPage(±1)`(tvSel 을 그 페이지 첫 영상으로 옮겨 tvRender 가 페이지 유지), 밀고 난 click 은 캡처로 막음, `#tvPages i` 탭 → 그 페이지.
+  흉내+터치(아이패드 사파리)는 로그인 칩 없음. 전체화면 해제는 `body.touch.full #fsExit`. 3연타 삭제·● 2초 순서 바꾸기는 키 입력에서만 오므로 터치엔 원래 없음.
+  함정: 820px 이하 폰 CSS 가 좁은 앱 화면에도 걸림(로고 숨김 등) — 폰 전용 `#bar { position:relative }` 는 `body:not(.app)` 로 묶어 앱의 전체화면 버튼 위치를 지킴
+- v3 폰 바(≤820px): 양옆 버튼 32px·gap 4, 속도 36px, 가운데 gap 8 → 390px 에서 양옆 108px 안·재생 버튼이 화면 정중앙. v3 PC 머리(≥821px): 빈 h1 숨김, #syncStatus flex:1 로 로그인 버튼과 한 줄(로그인 전 .idle 은 숨김 → 버튼만 오른쪽)
+- v3 #tools·#cats 가 넘치고 오른쪽에 더 있으면 `.more` → mask-image 로 오른쪽 끝 흐림(`paintMore`: scroll·resize·render 때). 목록 행 재생 불가 문구는 '재생 불가'
 - 폰 입력란(#urlInput)은 글자 16px — iOS 사파리는 16px 미만 input 에 포커스하면 화면을 확대함
 - 높이는 `100dvh` (iOS 사파리 100vh 는 툴바 뒤까지 포함돼 목록 마지막 줄이 가려짐). 스크롤 영역(#list, #tvItems)은 flex 자식이라 `min-height:0` 필수
 - 디자인: `:root` 토큰(크림 배경 `--bg`, 빨강 `--accent`, 포커스 `--focus`…)과 글꼴 Jua(제목·칩·번호, `padding-top:2px` 로 세로 보정)·Gowun Dodum(본문).
