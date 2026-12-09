@@ -36,6 +36,15 @@ eelsnap\` 에 덮어쓰고
   (driveSync 를 막지 않으면 가짜 토큰으로 드라이브 401 → gToken 이 지워짐). 같은 출처라 두 탭이 localStorage 를 공유함에 주의
 - NAS 반영: server.js 를 `\\mjj\docker\reelsnap\` 에 복사 → Container Manager 에서 reelsnap 프로젝트 빌드(정지 → 빌드 → 시작)
 
+## 아침 루틴 (2026-12-09, TV 앱 v1.6)
+- 페이지: `routine` = {on, time:'HH:MM', days:[0..6, 0=일 — 빈 배열 = 매일], cat}(localStorage `home-playlist-routine`). PC·폰 도구 줄 `#btnRoutine` → `#routineDlg`(`openRoutine`), 켜져 있으면 버튼 `.on`.
+  드라이브 파일에 `routine`, 서명 `stateSig(arr, cs, col, rt)` 4번째 인자(JSON). 원격만 바뀜 = 원격 값(예전 파일엔 키가 없으면 로컬 유지), 둘 다 = 로컬. renameCat·deleteCat 이 routine.cat 을 따라 바꿈.
+  TV: `pushRoutine()`(load 뒤·드라이브에서 바뀌어 들어올 때) → `KidsTV.setRoutine(json)`(v1.5 이하는 함수 없음 → 무시). 알람으로 켜지면 앱이 `window.kidsTvRoutine()` → 창 닫고 `setCat(cat)` + `rebuildOrder` + `orderPos=-1` + `step(1)`(플레이어 준비 전이면 1초씩 30번 재시도).
+- 앱(`Routine.kt`): `save()` 가 SharedPreferences `routine` 에 두고 `schedule()` = `setAlarmClock`(정확 알람 불가면 setAndAllowWhileIdle) + **Activity PendingIntent**(extra `routine`, API 34+ 는 creator BAL 허용 옵션). `BootReceiver`(BOOT_COMPLETED·MY_PACKAGE_REPLACED)가 다시 걸고, onCreate·알람 뒤에도 다음 날로 다시 계산.
+  MainActivity: `launchMode=singleTask`·`turnScreenOn`·`showWhenLocked`, `onNewIntent`/onCreate 의 `checkRoutine` → `routinePending` → 페이지 로드 4초 뒤(또는 이미 떠 있으면 1.5초 뒤) `runRoutine()`(pageReady 아니면 onPageFinished 가 다시 부름).
+  권한: USE_EXACT_ALARM, SCHEDULE_EXACT_ALARM(≤32), RECEIVE_BOOT_COMPLETED, WAKE_LOCK, SYSTEM_ALERT_WINDOW(백그라운드 화면 띄우기가 막히면 `adb shell appops set io.github.stepersjmj.kids SYSTEM_ALERT_WINDOW allow`).
+  **실제 TV 에서 미확인(2026-12-09)**: 대기 중 크롬캐스트에서 화면이 뜨는지·TV 가 CEC 로 켜지는지. 시험: 루틴을 2~3분 뒤로 저장 → TV 앱 한 번 열어 받기 → 홈으로 나가 기다리기. `adb shell dumpsys alarm | findstr stepersjmj` 로 알람 확인
+
 ## 로드맵
 - B: PC 크롬 탭 전송으로 크롬캐스트 재생 (→ 대신 'TV로 보내기' 구현)
 - A(구현됨, `android-tv/`): Chromecast with Google TV에 WebView로 이 페이지를 띄우는 Android TV 앱(ADB 사이드로드)

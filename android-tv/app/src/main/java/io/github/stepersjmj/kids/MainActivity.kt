@@ -3,6 +3,7 @@ package io.github.stepersjmj.kids
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
@@ -55,6 +56,7 @@ class MainActivity : Activity() {
     private var enterLong = false     // 2초 넘게 눌러 EnterLong 을 보냈음 (떼어도 Enter 안 보냄)
     private var arrowHold = false     // ◀/▶ 를 1초 넘게 누르고 있음 (페이지에 ArrowLeftHold 등 보냄 → 안내)
     private var arrowLong = false     // ◀/▶ 를 3초 넘게 눌러 ArrowLeftLong 등을 보냈음 (페이지가 이전/다음 영상 재생)
+    private var routinePending = false   // 아침 루틴 알람으로 켜짐 → 페이지가 뜨면 kidsTvRoutine() 호출
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +75,7 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     pageReady = true
                     if (hasRefreshToken()) refreshAndInject() else showLogin()
+                    if (routinePending) main.postDelayed({ runRoutine() }, 4000)   // 목록·동기화·플레이어가 준비될 시간
                 }
             }
         }
@@ -82,6 +85,9 @@ class MainActivity : Activity() {
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
         root.addView(loginView, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+
+        checkRoutine(intent)
+        Routine.schedule(this)   // 저장된 아침 루틴 알람 다시 계산 (설치 직후·지난 알람 뒤)
 
         // 테스트용: adb shell am start ... --es url "https://..." 로 시작 주소를 바꿀 수 있다
         loadPage()
@@ -109,6 +115,27 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun isApp() = true
         @JavascriptInterface fun reload() = main.post { loadPage() }   // TV 목록의 "새로고침" 줄
+        // 아침 루틴 설정(드라이브로 동기화된 것)을 받아 알람 걸기 — {"on","time":"07:30","days":[..],"cat"}
+        @JavascriptInterface fun setRoutine(json: String) = main.post { Routine.save(this@MainActivity, json) }
+        @JavascriptInterface fun routineNext(): Double = Routine.nextAt(this@MainActivity).toDouble()
+    }
+
+    /* ---------- 아침 루틴 ---------- */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        if (checkRoutine(intent) && pageReady) main.postDelayed({ runRoutine() }, 1500)
+    }
+    private fun checkRoutine(i: Intent?): Boolean {
+        if (i?.getBooleanExtra("routine", false) != true) return false
+        i.removeExtra("routine")
+        routinePending = true
+        return true
+    }
+    private fun runRoutine() {
+        if (!routinePending || !pageReady) return   // 페이지를 다시 불러오는 중이면 onPageFinished 가 다시 부름
+        routinePending = false
+        web.evaluateJavascript("window.kidsTvRoutine && window.kidsTvRoutine()", null)
+        Routine.schedule(this)   // 다음 날 알람
     }
 
     private fun sendKey(k: String) = web.evaluateJavascript("window.kidsTvKey && window.kidsTvKey('$k')", null)
