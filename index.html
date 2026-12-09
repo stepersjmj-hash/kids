@@ -213,7 +213,9 @@
   body.app.full #appLogin { display:none; }
   /* TV 앱 버전 (홈 전체화면 버튼 왼쪽, 2026-12-09) */
   #appVer { display:none; }
-  body.app #appVer { display:block; position:absolute; right:calc(74 * var(--u)); bottom:calc(35 * var(--u)); font:600 calc(10 * var(--u)) / 1 var(--num); color:var(--sub2); opacity:.8; pointer-events:none; }
+  body.app #appVer .al { display:inline-flex; align-items:center; gap:calc(3 * var(--u)); margin-left:calc(8 * var(--u)); color:var(--text); }
+  body.app #appVer .al svg { width:calc(11 * var(--u)); height:calc(11 * var(--u)); color:var(--accent); }
+  body.app #appVer { display:flex; align-items:center; white-space:nowrap; position:absolute; right:calc(74 * var(--u)); bottom:calc(35 * var(--u)); font:600 calc(10 * var(--u)) / 1 var(--num); color:var(--sub2); opacity:.8; pointer-events:none; }
   body.app.full #appVer { display:none; }
   body.touch #pickBtn { display:flex; position:absolute; right:calc(24 * var(--u)); top:calc(14 * var(--u)); z-index:3; height:calc(34 * var(--u)); padding:0 calc(13 * var(--u)) 0 calc(10 * var(--u)); gap:calc(6 * var(--u)); align-items:center; border-radius:999px; background:#fff; color:var(--text); box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb, 0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(120,80,30,.12); }
   body.touch #pickBtn svg { width:calc(15 * var(--u)); height:calc(15 * var(--u)); }
@@ -1332,6 +1334,7 @@ const ICON = {
   reload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5.5h-5.5"/></svg>',
   update: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
+  alarm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.3 1.6"/><path d="M4 5.5 6.5 3M20 5.5 17.5 3"/></svg>',
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.5l2.2 1.6M10 3h4"/></svg>',
 };
 const TOUCH = matchMedia('(pointer:coarse)').matches;   // 폰: HTML5 DnD 대신 Pointer Events
@@ -2702,7 +2705,9 @@ function pushRoutine(){
   paintRoutineBtn();
   if (!TVAPP || !window.KidsTV || typeof KidsTV.setRoutine !== 'function') return;
   try { KidsTV.setRoutine(JSON.stringify(routine && routine.on ? routine : { on: false })); } catch (e) { console.warn(e); }
+  setTimeout(paintAppVer, 600);   // 앱이 알람을 건 뒤(메인 스레드에서) 다음 시각을 다시 읽음
 }
+if (TVAPP) setInterval(paintAppVer, 60000);   // 알람이 울리고 나면 다음 날 시각으로
 // TV 앱이 루틴 알람으로 켜졌을 때 부름: 창 닫고 그 카테고리를 처음부터 재생 (플레이어가 아직이면 잠시 기다림)
 window.kidsTvRoutine = (tries = 0) => {
   if (!ready) { if (tries < 30) setTimeout(() => window.kidsTvRoutine(tries + 1), 1000); return; }
@@ -2718,7 +2723,25 @@ window.kidsTvRoutine = (tries = 0) => {
 /* ---------- TV 앱 버전·새 버전 확인 (2026-12-09) ---------- */
 function paintAppVer(){
   if (!TVAPP) return;
-  $('#appVer').textContent = SIM ? '흉내 모드' : appVer ? `앱 v${appVer}` + (appLatest && verNewer(appLatest, appVer) ? ` · 새 버전 v${appLatest}` : '') : '앱 v1.6 이하';
+  const ver = SIM ? '흉내 모드' : appVer ? `앱 v${appVer}` + (appLatest && verNewer(appLatest, appVer) ? ` · 새 버전 v${appLatest}` : '') : '앱 v1.6 이하';
+  // 아침 루틴 알람이 걸려 있으면 버전 오른쪽에 ⏰ + 다음 울릴 시각 (앱 v1.6+ 가 실제로 건 알람 = KidsTV.routineNext, 흉내 모드는 설정값) — 2026-12-09
+  let at = 0;
+  try { at = SIM ? (routine && routine.on ? routineNextLocal(routine) : 0) : (typeof KidsTV.routineNext === 'function' ? +KidsTV.routineNext() : 0); } catch {}
+  let alarm = '';
+  if (at > 0) {
+    const d = new Date(at), now = new Date(), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+    const when = days === 0 ? '' : days === 1 ? '내일 ' : `${DAY_NAMES[d.getDay()]} `;
+    alarm = `<span class="al" title="아침 루틴: ${esc(routineText(routine))}">${ICON.alarm}${when}${hm}</span>`;
+  }
+  $('#appVer').innerHTML = `<span>${esc(ver)}</span>${alarm}`;
+}
+// 흉내 모드용: 설정에서 다음 울릴 시각 계산 (앱 Routine.nextAt 과 같은 규칙)
+function routineNextLocal(rt){
+  const m = /^(\d{1,2}):(\d{2})$/.exec(rt.time || ''); if (!m) return 0;
+  const days = new Set(rt.days || []), c = new Date(); c.setHours(+m[1], +m[2], 0, 0);
+  for (let i = 0; i < 8; i++) { if (c.getTime() > Date.now() + 30000 && (!days.size || days.has(c.getDay()))) return c.getTime(); c.setDate(c.getDate() + 1); }
+  return 0;
 }
 async function fetchAppLatest(){
   if (!TVAPP || SIM) return;
