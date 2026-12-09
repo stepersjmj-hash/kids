@@ -2711,7 +2711,7 @@ if (TVAPP) setInterval(paintAppVer, 60000);   // 알람이 울리고 나면 다�
 // TV 앱이 루틴 알람으로 켜졌을 때 부름: 창 닫고 그 카테고리를 처음부터 재생 (플레이어가 아직이면 잠시 기다림)
 window.kidsTvRoutine = (tries = 0) => {
   if (!ready) { if (tries < 30) setTimeout(() => window.kidsTvRoutine(tries + 1), 1000); return; }
-  if (helpOpen()) hideHelp(); if (tvOpen()) tvHide(); if (sideSel >= 0) sideExit();
+  if (helpOpen()) hideHelp(); if (tvOpen()) tvHide(); if (sideSel >= 0) sideExit(); if (loginFocus) loginExit();   // 포커스는 바(⏯)로 하나만
   const c = routine && cats.includes(routine.cat) ? routine.cat : '';
   setCat(c);
   rebuildOrder(); orderPos = -1;

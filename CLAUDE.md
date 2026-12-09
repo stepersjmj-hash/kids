@@ -43,7 +43,7 @@ eelsnap\` 에 덮어쓰고
 - 앱(`Routine.kt`): `save()` 가 SharedPreferences `routine` 에 두고 `schedule()` = `setAlarmClock`(정확 알람 불가면 setAndAllowWhileIdle) + **Activity PendingIntent**(extra `routine`, API 34+ 는 creator BAL 허용 옵션). `BootReceiver`(BOOT_COMPLETED·MY_PACKAGE_REPLACED)가 다시 걸고, onCreate·알람 뒤에도 다음 날로 다시 계산.
   MainActivity: `launchMode=singleTask`·`turnScreenOn`·`showWhenLocked`, `onNewIntent`/onCreate 의 `checkRoutine` → `routinePending` → 페이지 로드 4초 뒤(또는 이미 떠 있으면 1.5초 뒤) `runRoutine()`(pageReady 아니면 onPageFinished 가 다시 부름).
   권한: USE_EXACT_ALARM, SCHEDULE_EXACT_ALARM(≤32), RECEIVE_BOOT_COMPLETED, WAKE_LOCK, SYSTEM_ALERT_WINDOW(백그라운드 화면 띄우기가 막히면 `adb shell appops set io.github.stepersjmj.kids SYSTEM_ALERT_WINDOW allow`).
-  **실제 TV 에서 미확인(2026-12-09)**: 대기 중 크롬캐스트에서 화면이 뜨는지·TV 가 CEC 로 켜지는지. 시험: 루틴을 2~3분 뒤로 저장 → TV 앱 한 번 열어 받기 → 홈으로 나가 기다리기. `adb shell dumpsys alarm | findstr stepersjmj` 로 알람 확인
+  **실제 TV 확인(2026-12-09)**: 권한 없이는 알람은 울려도 `Background activity launch blocked … BAL_BLOCK`(logcat) → `appops set … SYSTEM_ALERT_WINDOW allow` 후 `BAL_ALLOW_SAW_PERMISSION` 으로 떠서 카테고리 재생·다음 날로 다시 걸림 확인. **설치한 TV 마다 이 appops 한 번 필수**. 리모컨으로 전원을 끈(대기) 상태에서 TV 가 CEC 로 켜지는지는 미확인. 시험: 루틴을 2~3분 뒤로 저장 → TV 앱 한 번 열어 받기 → 홈으로 나가 기다리기. `adb shell dumpsys alarm | findstr stepersjmj` 로 알람 확인
 
 ## 로드맵
 - B: PC 크롬 탭 전송으로 크롬캐스트 재생 (→ 대신 'TV로 보내기' 구현)
