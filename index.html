@@ -202,6 +202,15 @@
   /* v3 아이패드(앱 모드 + 터치, body.touch): 바깥 띠는 크림색 */
   html.sim.touch body, body.touch { background:var(--bg); }
   #pickBtn, #tvClose { display:none; }
+  /* 홈 오른쪽 위 로그인 칩 (골라 보기 로그인 칩과 같은 것, 2026-12-09) — 로고 오른쪽, 이름이 길면 말줄임 */
+  #appLogin { display:none; }
+  body.app #appLogin:not([hidden]) { display:flex; position:absolute; right:calc(24 * var(--u)); top:calc(14 * var(--u)); z-index:3; height:calc(34 * var(--u)); max-width:calc(112 * var(--u)); padding:0 calc(10 * var(--u)) 0 calc(6 * var(--u)); gap:calc(6 * var(--u)); align-items:center; border-radius:999px; background:#fff; border:calc(1 * var(--u)) solid var(--line); color:var(--text); box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb; }
+  body.app #appLogin span { font:400 calc(13 * var(--u)) / calc(20 * var(--u)) var(--jua); padding-top:calc(2 * var(--u)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  body.app #appLogin img, body.app #appLogin > svg { width:calc(24 * var(--u)); height:calc(24 * var(--u)); border-radius:50%; object-fit:cover; flex:none; }
+  body.app #appLogin > svg { width:calc(18 * var(--u)); height:calc(18 * var(--u)); margin-left:calc(3 * var(--u)); }
+  body.app #appLogin.out { color:var(--sub); border-style:dashed; }
+  body.app #appLogin.kf { box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb, 0 0 0 calc(3 * var(--u)) var(--bg), 0 0 0 calc(7 * var(--u)) var(--focus); }
+  body.app.full #appLogin { display:none; }
   /* TV 앱 버전 (홈 오른쪽 아래, 2026-12-09) */
   #appVer { display:none; }
   body.app #appVer { display:block; position:absolute; right:calc(10 * var(--u)); bottom:calc(5 * var(--u)); font:600 calc(10 * var(--u)) / 1 var(--num); color:var(--sub2); opacity:.8; pointer-events:none; }
@@ -606,6 +615,7 @@
 
 <div id="stage">
   <div id="appVer"></div>
+  <button id="appLogin" class="chip" hidden></button>
   <button id="pickBtn" title="골라 보기"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/></svg><span>골라 보기</span></button>
   <div id="logo"><img src="logo.png" alt=""><span>하이쮸 <br>플레이어</span><i class="sp"></i>
     <button id="btnTv" class="chip" title="TV 모드: 목록 숨김 (T)"><span>TV 모드</span></button>
@@ -689,6 +699,8 @@
     <div><b>◀ ▶</b><span>아래 버튼 고르기 (이전 · 재생 · 다음 · 전체화면). 빠르게 두 번 = 10초, 세 번 = 30초 이동</span></div>
     <div><b>◀ ▶ 3초</b><span>누르고 있으면 이전 · 다음 영상 (1초 지나면 안내가 떠요)</span></div>
     <div><b>⏱ 시작 시각</b><span>일시정지하면 다음 버튼 옆에 노란 ⏱ — ▶ 로 가서 ● 누르면 그 지점부터 시작. 초록 ⏱(저장된 시각)를 ● 누르면 해제</span></div>
+    <div><b>● ● 두 번</b><span>골라 보기에서 가운데 버튼을 빠르게 두 번 누르면 맨 위 카테고리 탭으로</span></div>
+    <div><b>로그인</b><span>오른쪽 목록 맨 위에서 ▲ → 오른쪽 위 로그인 칩, ● 로그인·로그아웃</span></div>
     <div><b>오른쪽 목록</b><span>전체화면 버튼에서 ▶ 또는 ▲ 로 들어가 ▲▼ 고르고 ● 재생, ◀ · ↩ 로 돌아오기</span></div>
     <div><b>●</b><span>고른 버튼 누르기. 세 번 연타 = 지금 영상 삭제</span></div>
     <div><b>▲ ▼</b><span>골라 보기 열기. 안에서 ◀▶▲▼ 로 고르고 ● 로 재생 (영상 위에서 세 번 연타 = 삭제)</span></div>
@@ -1189,6 +1201,7 @@ function updateAuthUI(){
   av.hidden = !pic; if (pic && av.src !== pic) av.src = pic;
   $('#btnGoogle').classList.toggle('in', !!pic);
   if (typeof tvOpen === 'function' && tvOpen()) tvRender();
+  if (typeof paintAppLogin === 'function') paintAppLogin();
 }
 function login(){
   if (TVAPP) { KidsTV.login(); return; }      // TV 앱: 앱이 기기 코드(QR) 로그인 화면을 띄운다
@@ -1398,6 +1411,7 @@ function sideExit(){ sideSel = -1; renderTvSide(); barMark(); }
 function sideKey(k){
   const n = sideList().length;
   if (!n) { sideExit(); return; }
+  if (k === 'ArrowUp' && sideSel === 0 && loginEnter()) return;   // 목록 맨 위에서 ▲ = 오른쪽 위 로그인 칩
   if (k === 'ArrowUp' || k === 'ArrowDown') { sideSel = (sideSel + (k === 'ArrowDown' ? 1 : -1) + n) % n; renderTvSide(); }
   else if (k === 'ArrowLeft' || k === 'Escape' || k === 'Backspace' || k === 'GoBack') sideExit();
   else if (k === 'Enter' || k === ' ') { const p = sideSel, i = sideList()[p]; enterPress(() => sidePlay(p), () => askDeleteTv(i)); }
@@ -2087,7 +2101,7 @@ function askDeleteTv(i){
   askConfirmTv('이 영상을 삭제할까요?', items[i].title || items[i].id, '삭제', () => { deleteAndContinue(i); if (tvOpen()) { const n = view().length; if (tvSel >= n) tvSel = n - 1; tvRender(); } toast('삭제했습니다', 1500); });
 }
 function askLogoutTv(){
-  askConfirmTv('로그아웃할까요?', (accountText() || '이 TV') + ' — 목록은 TV 에 남고, 다시 로그인하면 이어서 맞춰져요', '로그아웃', () => { logout(); if (tvOpen()) tvRender(); toast('로그아웃했어요', 1800); });
+  askConfirmTv('로그아웃할까요?', (accountText() || '이 TV') + ' — 목록은 TV 에 남고, 다시 로그인하면 이어서 맞춰져요', '로그아웃', () => { logout(); if (tvOpen()) tvRender(); toast('로그아웃했어요', 1800); setTimeout(() => { paintAppLogin(); if (tvOpen()) tvRender(); }, 400); });   // 앱이 로그인 정보를 지우는 건 조금 뒤라 다시 그림
 }
 function deleteAndContinue(i){
   const wasCur = i === idx;
@@ -2197,11 +2211,13 @@ function arrowPress(k){
 // 연타를 기다려야 하므로 한두 번 누름은 ENTER_WAIT 뒤에 그 횟수만큼 실행된다
 const ENTER_WAIT = 320;
 let enterTimer = null, enterCount = 0;
-function enterPress(single, triple){
+function enterPress(single, triple, double){
   clearTimeout(enterTimer); enterCount++;
   if (enterCount >= 3) { enterTimer = null; enterCount = 0; triple(); return; }
-  enterTimer = setTimeout(() => { const n = enterCount; enterTimer = null; enterCount = 0; for (let i = 0; i < n; i++) single(); }, ENTER_WAIT);
+  enterTimer = setTimeout(() => { const n = enterCount; enterTimer = null; enterCount = 0; if (n === 2 && double) { double(); return; } for (let i = 0; i < n; i++) single(); }, ENTER_WAIT);
 }
+// 골라 보기에서 가운데 버튼 빠르게 2번: 맨 위 카테고리 탭 줄로 (지금 카테고리 탭에 포커스, 카테고리가 없으면 칩 줄 처음) — 2026-12-09
+function tvToCats(){ tvSel = -1; tvChip = cats.length ? Math.max(0, ['', ...cats].indexOf(curCat())) : 0; tvRender(); }
 function handleKey(k){
   // 리모컨 ◀/▶ 길게 누르기 (앱 v1.5+ 가 보냄): 1초 = Hold(안내, 처음 누름으로 옮긴 포커스 되돌림), 3초 = Long(이전/다음 영상), 1~3초에 떼면 ArrowCancel.
   // 창·골라 보기가 열려 있거나 전체화면(한 번 누름이 이미 이전/다음)이면 무시
@@ -2221,11 +2237,12 @@ function handleKey(k){
   if (helpOpen()) { if (k === 'Enter' || k === ' ' || k === 'Escape' || k === 'Backspace' || k === 'GoBack') hideHelp(); return true; }
   if (tvOpen()) {
     if (tvMove >= 0) { tvMoveKey(k); return true; }
-    if (TVAPP && (k === 'Enter' || k === ' ') && tvSel >= 0) { const i = view()[tvSel]; enterPress(() => tvKey('Enter'), () => askDeleteTv(i)); return true; }
+    if (TVAPP && (k === 'Enter' || k === ' ') && tvSel >= 0) { const i = view()[tvSel]; enterPress(() => tvKey('Enter'), () => askDeleteTv(i), tvToCats); return true; }
     tvKey(k); return true;
   }
+  if (TVAPP && loginFocus) { loginKey(k); return true; }   // 홈 오른쪽 위 로그인 칩
   if (TVAPP && sideSel >= 0) { sideKey(k); return true; }   // 오른쪽 목록을 고르는 중
-  if (TVAPP && k === 'ArrowUp' && !isFull() && barButtons()[barIdx]?.id === 'btnFull' && sideEnter()) return true;   // 전체화면 버튼에서 ▲ = 바로 위 목록으로
+  if (TVAPP && k === 'ArrowUp' && !isFull() && barButtons()[barIdx]?.id === 'btnFull' && (sideEnter() || loginEnter())) return true;   // 목록이 비었으면 로그인 칩으로   // 전체화면 버튼에서 ▲ = 바로 위 목록으로
   if (TVAPP && (k === 'ArrowLeft' || k === 'ArrowRight')) { arrowPress(k); return true; }
   if (TVAPP && (k === 'Enter' || k === ' ')) {
     // 전체화면(하단 바 없음)이면 가운데 = 재생·정지, 아니면 고른 바 버튼 누르기
@@ -2311,10 +2328,32 @@ function tvChips(){
     ? { label: '새 버전 v' + appLatest, cls: 'new', title: `새 버전 v${appLatest} 받기 (지금 v${appVer})`, keep: true, run: checkAppUpdate }
     : { icon: ICON.update, label: '새 버전 확인', title: '새 버전 확인' + (appVer ? ` (지금 v${appVer})` : ''), keep: true, run: checkAppUpdate });
   // 로그인 상태: 앱의 refresh token 유무로 판단(액세스 토큰이 잠깐 만료·갱신 중이어도 '로그인됨'). 로그인됨 = 프로필 사진 + 이름, 누르면 로그아웃 확인
-  if (TVAPP && !(SIM && TOUCHAPP)) c.push(tvLoggedIn()
-    ? { label: accountName() || '로그인됨', img: gProfile && gProfile.picture, ico2: !(gProfile && gProfile.picture) ? ICON.user : '', cls: 'acct', title: `로그인됨${accountText() ? ': ' + accountText() : ''} — 누르면 로그아웃`, keep: true, run: askLogoutTv }
-    : { label: '로그인 안 됨', ico2: ICON.user, cls: 'out', title: '로그인 안 됨 — 누르면 로그인 (드라이브로 목록 맞추기)', run: () => KidsTV.login() });
+  if (TVAPP && !(SIM && TOUCHAPP)) c.push(loginChip());
   return c;
+}
+function loginChip(){
+  return tvLoggedIn()
+    ? { label: accountName() || '로그인됨', img: gProfile && gProfile.picture, ico2: !(gProfile && gProfile.picture) ? ICON.user : '', cls: 'acct', title: `로그인됨${accountText() ? ': ' + accountText() : ''} — 누르면 로그아웃`, keep: true, run: askLogoutTv }
+    : { label: '로그인 안 됨', ico2: ICON.user, cls: 'out', title: '로그인 안 됨 — 누르면 로그인 (드라이브로 목록 맞추기)', run: () => KidsTV.login() };
+}
+// 홈(재생 화면) 오른쪽 위 로그인 칩 #appLogin — 골라 보기 로그인 칩과 같은 내용·동작 (2026-12-09)
+// 리모컨: 오른쪽 목록 맨 위에서 ▲(목록이 비었으면 전체화면 버튼에서 ▲) → 여기, ▼ 목록으로, ◀·↩ 바로, ● 누르기
+let loginFocus = false;
+function paintAppLogin(){
+  const b = $('#appLogin'); if (!b) return;
+  const show = TVAPP && !(SIM && TOUCHAPP);
+  b.hidden = !show; if (!show) return;
+  const c = loginChip();
+  b.className = 'chip ' + c.cls + (loginFocus && !touchUI() ? ' kf' : '');
+  b.innerHTML = (c.img ? `<img src="${esc(c.img)}" referrerpolicy="no-referrer" alt="">` : c.ico2 || '') + `<span>${esc(c.label)}</span>`;
+  b.title = c.title; b.onclick = () => { c.run(); setTimeout(paintAppLogin, 100); };
+}
+function loginEnter(){ if (!TVAPP || isFull() || $('#appLogin').hidden) return false; loginFocus = true; sideSel = -1; renderTvSide(); document.querySelectorAll('#bar .kfocus').forEach(b => b.classList.remove('kfocus')); paintAppLogin(); return true; }
+function loginExit(){ loginFocus = false; paintAppLogin(); barMark(); }
+function loginKey(k){
+  if (k === 'ArrowDown') { loginFocus = false; paintAppLogin(); if (!sideEnter()) barMark(); }
+  else if (k === 'ArrowLeft' || k === 'Escape' || k === 'Backspace' || k === 'GoBack') loginExit();
+  else if (k === 'Enter' || k === ' ') { $('#appLogin').click(); }
 }
 function runChip(k){ const c = tvChips()[k]; if (!c) return; if (c.keep) { c.run(); tvRender(); } else { tvHide(); c.run(); } }
 function tvRender(){
@@ -2439,7 +2478,7 @@ function tvKey(k){
 function setFull(on){ document.body.classList.toggle('full', on); if (!on) barMark(); toast(on ? (TVAPP ? '전체화면 — 뒤로 버튼으로 해제' : '전체화면 — ✕ 또는 Esc 로 해제') : '전체화면 해제', 1500); }
 const isFull = () => document.body.classList.contains('full');
 // 뒤로: 목록 닫기 → 전체화면 해제 → (앱이) "한 번 더 누르면 종료"
-window.kidsTvBack = () => { if (confirmOpen()) { confirmCancel(); return true; } if (helpOpen()) { hideHelp(); return true; } if (tvMove >= 0) { tvMoveCancel(); return true; } if (tvOpen()) { tvHide(); return true; } if (sideSel >= 0) { sideExit(); return true; } if (isFull()) { setFull(false); return true; } return false; };
+window.kidsTvBack = () => { if (confirmOpen()) { confirmCancel(); return true; } if (helpOpen()) { hideHelp(); return true; } if (tvMove >= 0) { tvMoveCancel(); return true; } if (tvOpen()) { tvHide(); return true; } if (loginFocus) { loginExit(); return true; } if (sideSel >= 0) { sideExit(); return true; } if (isFull()) { setFull(false); return true; } return false; };
 // 앱에서는 켜자마자 재생
 function maybeAutoStart(){
   const vis = view().filter(i => !items[i].bad);   // 고른 카테고리 안에서
@@ -2691,7 +2730,7 @@ function checkAppUpdate(){
 load();
 paintHint();
 pushRoutine();
-paintAppVer(); fetchAppLatest();
+paintAppVer(); fetchAppLatest(); paintAppLogin();
 applySideW();
 simTvWas = !!settings.tv;
 save._sig = listSig(items);
