@@ -211,9 +211,9 @@
   body.app #appLogin.out { color:var(--sub); border-style:dashed; }
   body.app #appLogin.kf { box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb, 0 0 0 calc(3 * var(--u)) var(--bg), 0 0 0 calc(7 * var(--u)) var(--focus); }
   body.app.full #appLogin { display:none; }
-  /* TV 앱 버전 (홈 오른쪽 아래, 2026-12-09) */
+  /* TV 앱 버전 (홈 전체화면 버튼 왼쪽, 2026-12-09) */
   #appVer { display:none; }
-  body.app #appVer { display:block; position:absolute; right:calc(10 * var(--u)); bottom:calc(5 * var(--u)); font:600 calc(10 * var(--u)) / 1 var(--num); color:var(--sub2); opacity:.8; pointer-events:none; }
+  body.app #appVer { display:block; position:absolute; right:calc(74 * var(--u)); bottom:calc(35 * var(--u)); font:600 calc(10 * var(--u)) / 1 var(--num); color:var(--sub2); opacity:.8; pointer-events:none; }
   body.app.full #appVer { display:none; }
   body.touch #pickBtn { display:flex; position:absolute; right:calc(24 * var(--u)); top:calc(14 * var(--u)); z-index:3; height:calc(34 * var(--u)); padding:0 calc(13 * var(--u)) 0 calc(10 * var(--u)); gap:calc(6 * var(--u)); align-items:center; border-radius:999px; background:#fff; color:var(--text); box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb, 0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(120,80,30,.12); }
   body.touch #pickBtn svg { width:calc(15 * var(--u)); height:calc(15 * var(--u)); }
@@ -2426,8 +2426,12 @@ function tvMoveCancel(){
   }
   tvMove = -1; tvMoveSnap = null; tvRender(); toast('순서 바꾸기를 취소했습니다', 1500);
 }
+// 골라 보기를 열면 재생을 잠깐 멈추고, 영상을 고르지 않고 닫으면 이어 재생 (2026-12-09)
+let listPaused = false, listPausedIdx = -1;
 function tvShow(){
   const vis = view(), p = vis.indexOf(idx);
+  listPaused = false;
+  if (ready && idx >= 0) { try { if (ctl().getPlayerState() === 1) { ctl().pauseVideo(); listPaused = true; listPausedIdx = idx; } } catch {} }
   tvSel = p >= 0 ? p : (vis.length ? 0 : -1);
   tvChip = cats.length ? ['', ...cats].indexOf(curCat()) : 0;   // 칩 줄로 올라가면 지금 카테고리 탭부터
   $('#tvList').hidden = false; tvRender();
@@ -2450,7 +2454,11 @@ function tvGoPage(p){
 }
 $('#pickBtn').onclick = () => tvShow();
 $('#tvClose').onclick = () => window.kidsTvBack();   // 도움말 → 골라 보기 → 전체화면 순서로 닫기
-function tvHide(){ if (tvMove >= 0) { tvMove = -1; tvMoveSnap = null; } $('#tvList').hidden = true; }
+function tvHide(){
+  if (tvMove >= 0) { tvMove = -1; tvMoveSnap = null; } $('#tvList').hidden = true;
+  // 멈췄던 그 영상 그대로면 이어 재생 (다른 영상을 고르면 playIndex 가 idx 를 바꾸므로 건너뜀)
+  if (listPaused) { listPaused = false; const was = listPausedIdx; setTimeout(() => { if (idx === was && !tvOpen()) { try { if (ctl().getPlayerState() === 2) ctl().playVideo(); } catch {} } }, 60); }
+}
 function tvKey(k){
   const vis = view(), n = vis.length, C = tvChips().length;
   const row = i => Math.floor(i / TV_COLS);
