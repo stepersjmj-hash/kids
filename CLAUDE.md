@@ -95,6 +95,10 @@ eelsnap\` 에 덮어쓰고
 - 앱(body.app)에서 ←/→ = 바의 네 버튼(이전·재생·다음·전체화면) 포커스 이동(`barIdx`/`barMark`, 노란 링 .kfocus — `barButtons()` 는 #bar 안 **보이는** button 만 세므로
   칩 버튼은 body.app 에서 display:none, #btnFull 만 `body.app #bar #btnFull` 로 다시 살려 오른쪽 아래 원 버튼으로 absolute 배치. #btnReload 는 PC 칩·폰 원 버튼, TV 는 골라 보기 칩). 가운데 = 그 버튼 클릭. ↑↓ = 골라 보기(#tvList).
   PC 키보드는 ←/→ 이전/다음 그대로
+- 2026-12-09(앱 v1.7): 골라 보기 칩의 도움말·새로고침도 아이콘(`ICON.help/reload`, 카테고리 탭 자리 확보) + **새 버전 칩**(SIM 아니면 늘: GitHub releases/latest `tv-vX.Y` 를 `appLatest` 로 받아 `KidsTV.version()` 보다 새로우면 빨간 글자 칩 '새 버전 vX.Y', 아니면 아이콘 — 누르면 `KidsTV.checkUpdate()` = `Updater.check(force, manual)`(최신·실패도 토스트), v1.6 이하 앱은 강제 종료 안내)
+  + **로그인 칩**: 상태는 `tvLoggedIn()` = `KidsTV.isLoggedIn()`(refresh token 유무, v1.7+ — 액세스 토큰이 잠깐 만료돼도 로그인됨) 없으면 loggedIn(). 로그인됨 = 프로필 사진(없으면 ICON.user) + `accountName()`(given_name/이름/메일 앞), 누르면 `askLogoutTv`(확인 창) / 안 됨 = 점선 '로그인 안 됨' → KidsTV.login.
+  확인 창 #confirm 은 `askConfirmTv(head, sub, yes, onYes)` 로 일반화(삭제·로그아웃). 홈 오른쪽 아래 `#appVer` '앱 v1.7 (· 새 버전 v1.8)' — v1.6 이하는 '앱 v1.6 이하', 흉내는 '흉내 모드'
+  시험: index.html 앞에 가짜 KidsTV(version·isLoggedIn·checkUpdate)를 끼운 임시 사본(_test*.html, 커밋 금지)을 열어 확인
 - 골라 보기: 맨 위 칩 줄(`tvChips()`: 🔁반복·🔀랜덤(아이콘 칩 `.chip.ico`, `ICON.repeat/shuffle`, 켜짐 .on 초록, 누르면 토스트)·도움말(#help 레이어, 가운데·뒤로로 닫힘, `helpOpen` 이 handleKey/kidsTvBack 에서 confirm 다음 순서)·새로고침·(앱)로그인↔프로필 사진+로그아웃(`updateAuthUI` 가 열린 골라 보기를 다시 그림) — 셔플·전체화면 칩은 시안 2판에서 뺌, 새로고침은 사용자 요청으로 복귀) + 3×2 격자(`TV_PAGE`=6, 페이지 점). 상태 `tvSel`(-1 = 칩 줄, `tvChip` 번째) /
   `tvPage`. `tvKey()` 가 2D 이동: ↓ 다음 줄(마지막 줄이면 다음 페이지, 끝이면 칩 줄로 순환), ↑ 첫 줄에서 칩 줄, 칩 줄에서 ↑는 마지막 영상, ←/→ 는 전체 순환.
   반복·셔플 칩은 눌러도 안 닫힘(`keep`)

@@ -202,6 +202,10 @@
   /* v3 아이패드(앱 모드 + 터치, body.touch): 바깥 띠는 크림색 */
   html.sim.touch body, body.touch { background:var(--bg); }
   #pickBtn, #tvClose { display:none; }
+  /* TV 앱 버전 (홈 오른쪽 아래, 2026-12-09) */
+  #appVer { display:none; }
+  body.app #appVer { display:block; position:absolute; right:calc(10 * var(--u)); bottom:calc(5 * var(--u)); font:600 calc(10 * var(--u)) / 1 var(--num); color:var(--sub2); opacity:.8; pointer-events:none; }
+  body.app.full #appVer { display:none; }
   body.touch #pickBtn { display:flex; position:absolute; right:calc(24 * var(--u)); top:calc(14 * var(--u)); z-index:3; height:calc(34 * var(--u)); padding:0 calc(13 * var(--u)) 0 calc(10 * var(--u)); gap:calc(6 * var(--u)); align-items:center; border-radius:999px; background:#fff; color:var(--text); box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb, 0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(120,80,30,.12); }
   body.touch #pickBtn svg { width:calc(15 * var(--u)); height:calc(15 * var(--u)); }
   body.touch #pickBtn span { font:400 calc(14 * var(--u)) / calc(22 * var(--u)) var(--jua); padding-top:calc(2 * var(--u)); }
@@ -483,6 +487,11 @@
   #tvChips .chip.sel { box-shadow:0 0 0 calc(3 * var(--u)) var(--bg), 0 0 0 calc(7 * var(--u)) var(--focus); }
   #tvChips .chip.ico, #tvChips .chip.ico.on { width:calc(40 * var(--u)); padding:0; justify-content:center; }
   #tvChips .chip.ico svg { width:calc(20 * var(--u)); height:calc(20 * var(--u)); }
+  #tvChips .chip.acct, #tvChips .chip.out { gap:calc(7 * var(--u)); padding-left:calc(8 * var(--u)); max-width:calc(170 * var(--u)); }
+  #tvChips .chip.acct span, #tvChips .chip.out span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  #tvChips .chip.acct > svg, #tvChips .chip.out > svg { width:calc(20 * var(--u)); height:calc(20 * var(--u)); flex:none; }
+  #tvChips .chip.out { color:var(--sub); border-style:dashed; }
+  #tvChips .chip.new { background:var(--accent); border-color:var(--accent); color:#fff; }
   #tvChips .chip img { width:calc(26 * var(--u)); height:calc(26 * var(--u)); border-radius:50%; object-fit:cover; display:block; flex:none; margin-left:calc(-6 * var(--u)); }
   #tvItems { flex:1; min-height:0; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); grid-auto-rows:max-content; gap:calc(24 * var(--u)) calc(28 * var(--u)); align-content:start; padding:calc(10 * var(--u)) 0 0 calc(10 * var(--u)); }
   .tvi { display:flex; flex-direction:column; gap:calc(10 * var(--u)); min-width:0; transition:transform .15s; cursor:pointer; }
@@ -596,6 +605,7 @@
 <body>
 
 <div id="stage">
+  <div id="appVer"></div>
   <button id="pickBtn" title="골라 보기"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/></svg><span>골라 보기</span></button>
   <div id="logo"><img src="logo.png" alt=""><span>하이쮸 <br>플레이어</span><i class="sp"></i>
     <button id="btnTv" class="chip" title="TV 모드: 목록 숨김 (T)"><span>TV 모드</span></button>
@@ -697,7 +707,7 @@
   <div class="btns"><button id="startClear" title="시작 시각 지우기">처음부터로</button><span class="sp"></span><button id="startCancel">취소</button><button id="startSave">저장</button></div>
 </div></div>
 <div id="confirm" hidden><div class="box">
-  <b>이 영상을 삭제할까요?</b>
+  <b id="confirmHead">이 영상을 삭제할까요?</b>
   <p id="confirmTitle"></p>
   <div class="btns"><button id="confirmNo">취소</button><button id="confirmYes">삭제</button></div>
 </div></div>
@@ -749,6 +759,11 @@ const SIM = document.documentElement.classList.contains('sim');   // ?app=1 흉�
 // v3: 앱 모드 + 터치 기기(아이패드 ?app=1) → body.touch. iPadOS 사파리는 데스크톱 UA 라 maxTouchPoints 로 판정
 const TOUCHAPP = TVAPP && (matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1);
 const touchUI = () => TOUCHAPP;
+// TV 앱 버전(v1.7+ 가 KidsTV.version 제공) · GitHub 최신 릴리스 · 로그인 상태
+const appVer = TVAPP && window.KidsTV && typeof KidsTV.version === 'function' ? String(KidsTV.version()) : '';
+let appLatest = '';
+const verNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+const tvLoggedIn = () => TVAPP && window.KidsTV && typeof KidsTV.isLoggedIn === 'function' ? !!KidsTV.isLoggedIn() : loggedIn();
 // Google Cloud 콘솔 > kids-player > 클라이언트 의 웹 클라이언트 ID (공개돼도 되는 값)
 const GOOGLE_CLIENT_ID = '1096780537185-l0sv1gm1j2b0hvnu401ttnm274lun102.apps.googleusercontent.com';
 
@@ -1164,6 +1179,7 @@ async function loadProfile(){
   updateAuthUI();
 }
 const accountText = () => gProfile ? (gProfile.email || gProfile.name || '') : '';
+const accountName = () => gProfile ? (gProfile.given_name || gProfile.name || (gProfile.email || '').split('@')[0] || '') : '';
 function updateAuthUI(){
   const on = loggedIn(), av = $('#gAvatar');
   if (!on) gProfile = null;
@@ -1299,6 +1315,10 @@ const ICON = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
   shuffle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.3-2.5 4"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg>',
+  reload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5.5h-5.5"/></svg>',
+  update: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.5l2.2 1.6M10 3h4"/></svg>',
 };
 const TOUCH = matchMedia('(pointer:coarse)').matches;   // 폰: HTML5 DnD 대신 Pointer Events
@@ -2053,14 +2073,21 @@ function confirmKey(k){
   else if (k === 'Enter' || k === ' ') (confirmSel ? $('#confirmYes') : $('#confirmNo')).click();
   else if (k === 'Escape' || k === 'Backspace' || k === 'GoBack') confirmCancel();
 }
-function askDeleteTv(i){
-  if (!items[i]) return;
+// TV 확인 창 (#confirm): ◀▶ 취소·확인, ● 실행, 뒤로 취소 — 삭제·로그아웃에 씀
+function askConfirmTv(head, sub, yes, onYes){
   const m = $('#confirm'); m.hidden = false; confirmSel = 0; confirmMark();
-  $('#confirmTitle').textContent = items[i].title || items[i].id;
+  $('#confirmHead').textContent = head; $('#confirmTitle').textContent = sub || ''; $('#confirmYes').textContent = yes;
   const close = () => { m.hidden = true; m.onclick = null; $('#confirmNo').classList.remove('sel'); $('#confirmYes').classList.remove('sel'); };
-  $('#confirmYes').onclick = () => { close(); deleteAndContinue(i); if (tvOpen()) { const n = view().length; if (tvSel >= n) tvSel = n - 1; tvRender(); } toast('삭제했습니다', 1500); };
+  $('#confirmYes').onclick = () => { close(); onYes(); };
   $('#confirmNo').onclick = () => { close(); };
   m.onclick = e => { if (e.target === m) close(); };
+}
+function askDeleteTv(i){
+  if (!items[i]) return;
+  askConfirmTv('이 영상을 삭제할까요?', items[i].title || items[i].id, '삭제', () => { deleteAndContinue(i); if (tvOpen()) { const n = view().length; if (tvSel >= n) tvSel = n - 1; tvRender(); } toast('삭제했습니다', 1500); });
+}
+function askLogoutTv(){
+  askConfirmTv('로그아웃할까요?', (accountText() || '이 TV') + ' — 목록은 TV 에 남고, 다시 로그인하면 이어서 맞춰져요', '로그아웃', () => { logout(); if (tvOpen()) tvRender(); toast('로그아웃했어요', 1800); });
 }
 function deleteAndContinue(i){
   const wasCur = i === idx;
@@ -2276,12 +2303,17 @@ function tvChips(){
       run: () => $('#btnLoop').click() },
     { icon: ICON.shuffle, label: '랜덤 재생', title: '랜덤 재생: 순서를 섞어서', on: settings.shuffle, keep: true,
       run: () => $('#btnShuffle').click() },
-    { label: '도움말', title: '리모컨 사용법', keep: true, run: () => showHelp() },
-    { label: '새로고침', title: '최신 목록·최신 버전 받기', run: () => TVAPP && KidsTV.reload ? KidsTV.reload() : location.reload() },
+    { icon: ICON.help, label: '도움말', title: '도움말: 리모컨 사용법', keep: true, run: () => showHelp() },          // 2026-12-09 글자 → 아이콘 (카테고리 탭 자리 확보)
+    { icon: ICON.reload, label: '새로고침', title: '새로고침: 최신 목록·페이지 받기', run: () => TVAPP && KidsTV.reload ? KidsTV.reload() : location.reload() },
   ];
-  if (TVAPP && !(SIM && TOUCHAPP)) c.push(loggedIn()
-    ? { label: '로그아웃', img: gProfile && gProfile.picture, title: accountText(), keep: true, run: () => logout() }   // 프로필 사진 + 로그아웃, 칩은 '로그인' 으로 바뀜
-    : { label: '로그인', run: () => KidsTV.login() });
+  // 새 버전 확인 (TV 앱): 더 새 릴리스가 있으면 글자 칩 '새 버전 v1.8'(빨강), 아니면 아이콘. 누르면 앱이 바로 확인해 업데이트 창 (v1.7+, 그 전 앱은 안내)
+  if (TVAPP && !SIM) c.push(appLatest && appVer && verNewer(appLatest, appVer)
+    ? { label: '새 버전 v' + appLatest, cls: 'new', title: `새 버전 v${appLatest} 받기 (지금 v${appVer})`, keep: true, run: checkAppUpdate }
+    : { icon: ICON.update, label: '새 버전 확인', title: '새 버전 확인' + (appVer ? ` (지금 v${appVer})` : ''), keep: true, run: checkAppUpdate });
+  // 로그인 상태: 앱의 refresh token 유무로 판단(액세스 토큰이 잠깐 만료·갱신 중이어도 '로그인됨'). 로그인됨 = 프로필 사진 + 이름, 누르면 로그아웃 확인
+  if (TVAPP && !(SIM && TOUCHAPP)) c.push(tvLoggedIn()
+    ? { label: accountName() || '로그인됨', img: gProfile && gProfile.picture, ico2: !(gProfile && gProfile.picture) ? ICON.user : '', cls: 'acct', title: `로그인됨${accountText() ? ': ' + accountText() : ''} — 누르면 로그아웃`, keep: true, run: askLogoutTv }
+    : { label: '로그인 안 됨', ico2: ICON.user, cls: 'out', title: '로그인 안 됨 — 누르면 로그인 (드라이브로 목록 맞추기)', run: () => KidsTV.login() });
   return c;
 }
 function runChip(k){ const c = tvChips()[k]; if (!c) return; if (c.keep) { c.run(); tvRender(); } else { tvHide(); c.run(); } }
@@ -2302,8 +2334,8 @@ function tvRender(){
       tc.appendChild(b);
       return;
     }
-    b.className = 'chip' + (c.icon ? ' ico' : '') + (c.on ? ' on' : '') + sel;
-    b.innerHTML = c.icon ? c.icon : ICON.check + (c.img ? `<img src="${esc(c.img)}" referrerpolicy="no-referrer" alt="">` : '') + `<span>${esc(c.label)}</span>`;
+    b.className = 'chip' + (c.icon ? ' ico' : '') + (c.on ? ' on' : '') + (c.cls ? ' ' + c.cls : '') + sel;
+    b.innerHTML = c.icon ? c.icon : (c.cls ? '' : ICON.check) + (c.img ? `<img src="${esc(c.img)}" referrerpolicy="no-referrer" alt="">` : c.ico2 || '') + `<span>${esc(c.label)}</span>`;
     b.title = c.title || c.label; b.setAttribute('aria-label', c.label);
     b.onclick = () => runChip(k);
     cb.appendChild(b);
@@ -2636,10 +2668,30 @@ window.kidsTvRoutine = (tries = 0) => {
   toast(`⏰ 좋은 아침! ${c || '전체'} 재생`, 3000);
 };
 
+/* ---------- TV 앱 버전·새 버전 확인 (2026-12-09) ---------- */
+function paintAppVer(){
+  if (!TVAPP) return;
+  $('#appVer').textContent = SIM ? '흉내 모드' : appVer ? `앱 v${appVer}` + (appLatest && verNewer(appLatest, appVer) ? ` · 새 버전 v${appLatest}` : '') : '앱 v1.6 이하';
+}
+async function fetchAppLatest(){
+  if (!TVAPP || SIM) return;
+  try {
+    const j = await (await fetch('https://api.github.com/repos/stepersjmj-hash/kids/releases/latest', { cache: 'no-store' })).json();
+    const m = /^tv-v([\d.]+)$/.exec(j.tag_name || ''); if (m) appLatest = m[1];
+  } catch {}
+  paintAppVer(); if (tvOpen()) tvRender();
+}
+function checkAppUpdate(){
+  if (window.KidsTV && typeof KidsTV.checkUpdate === 'function') { KidsTV.checkUpdate(); toast('새 버전 확인 중…', 1500); return; }
+  // v1.6 이하 앱: 직접 확인 기능이 없음 → 앱을 완전히 껐다 켜면 확인
+  toast('설정 → 앱 → 하이쮸 → 강제 종료 후 다시 열면 새 버전을 확인해요', 5000);
+}
+
 /* ---------- 시작 ---------- */
 load();
 paintHint();
 pushRoutine();
+paintAppVer(); fetchAppLatest();
 applySideW();
 simTvWas = !!settings.tv;
 save._sig = listSig(items);

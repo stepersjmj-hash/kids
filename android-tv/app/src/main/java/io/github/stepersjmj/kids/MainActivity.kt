@@ -118,6 +118,10 @@ class MainActivity : Activity() {
         // 아침 루틴 설정(드라이브로 동기화된 것)을 받아 알람 걸기 — {"on","time":"07:30","days":[..],"cat"}
         @JavascriptInterface fun setRoutine(json: String) = main.post { Routine.save(this@MainActivity, json) }
         @JavascriptInterface fun routineNext(): Double = Routine.nextAt(this@MainActivity).toDouble()
+        // v1.7: 앱 버전(홈 오른쪽 아래 표기), 새 버전 직접 확인(골라 보기 칩), 로그인 상태(refresh token 유무 — 액세스 토큰이 잠깐 만료돼도 '로그인됨')
+        @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun checkUpdate() = main.post { Updater.check(this@MainActivity, force = true, manual = true) }
+        @JavascriptInterface fun isLoggedIn(): Boolean = hasRefreshToken()
     }
 
     /* ---------- 아침 루틴 ---------- */

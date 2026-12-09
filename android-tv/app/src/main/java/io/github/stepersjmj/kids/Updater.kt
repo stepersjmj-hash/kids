@@ -45,9 +45,12 @@ object Updater {
         return false
     }
 
-    fun check(act: Activity, force: Boolean = false) {
+    // manual = 페이지의 '새 버전' 칩으로 직접 확인 (v1.7+): 최신이면·실패하면 토스트로 알려 줌
+    fun check(act: Activity, force: Boolean = false, manual: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (busy || (!force && now - lastCheck < CHECK_EVERY)) return
+        val say = { msg: String -> if (manual) main.post { Toast.makeText(act, msg, Toast.LENGTH_LONG).show() } }
+        if (busy) { say("업데이트를 받는 중이에요"); return }
+        if (!force && now - lastCheck < CHECK_EVERY) return
         lastCheck = now
         thread {
             try {
@@ -55,18 +58,18 @@ object Updater {
                 c.setRequestProperty("User-Agent", "kids-tv-app")
                 c.setRequestProperty("Accept", "application/vnd.github+json")
                 c.connectTimeout = 15000; c.readTimeout = 15000
-                if (c.responseCode != 200) return@thread
+                if (c.responseCode != 200) { say("새 버전 확인 실패 (HTTP ${c.responseCode})"); return@thread }
                 val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 val tag = j.optString("tag_name")
                 val latest = parse(tag)
-                if (!tag.startsWith("tv-v") || !newer(latest, parse(BuildConfig.VERSION_NAME))) return@thread
+                if (!tag.startsWith("tv-v") || !newer(latest, parse(BuildConfig.VERSION_NAME))) { say("최신 버전이에요 (v${BuildConfig.VERSION_NAME})"); return@thread }
                 val notes = j.optString("body").trim().take(300)
                 // 그 릴리스의 kids-tv.apk 정확한 주소 (고정 주소 latest/download 는 릴리스 직후 몇 분간 예전 버전으로 캐시됨)
                 val assets = j.optJSONArray("assets")
                 val url = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
                     .firstOrNull { it.optString("name") == "kids-tv.apk" }?.optString("browser_download_url")?.takeIf { it.startsWith("https://") } ?: APK
                 main.post { if (!act.isFinishing) ask(act, latest.joinToString("."), notes, url) }
-            } catch (_: Exception) { /* 네트워크 오류는 조용히 넘김 — 다음에 다시 확인 */ }
+            } catch (_: Exception) { say("새 버전 확인 실패 — 인터넷 연결을 확인하세요") /* 자동 확인 땐 조용히 넘김 — 다음에 다시 확인 */ }
         }
     }
 
