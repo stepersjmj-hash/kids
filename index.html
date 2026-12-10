@@ -2739,7 +2739,13 @@ function paintSpkList(msg){
 }
 async function spkScan(force){
   paintSpkList('스피커를 찾는 중…');
-  try { spkDevs = (await spkFetch('/kids/cast/devices' + (force ? '?refresh=1' : ''))).devices || []; paintSpkList(spkDevs.length ? '' : '스피커를 못 찾았어요 (NAS 와 같은 와이파이·랜에 있어야 해요)'); }
+  try {
+    const j = await spkFetch('/kids/cast/devices' + (force ? '?refresh=1' : ''));
+    spkDevs = j.devices || [];
+    // 못 찾으면 서버의 진단 정보(찾아본 네트워크·받은 응답 수·오류)를 같이 보여 줌
+    const sc = j.scan, diag = sc ? ` — 진단: 네트워크 ${(sc.ifaces || []).join(', ') || '없음'} · 받은 응답 ${sc.packets}개${sc.errors && sc.errors.length ? ' · 오류 ' + sc.errors.join(', ') : ''}` : '';
+    paintSpkList(spkDevs.length ? '' : '스피커를 못 찾았어요 (NAS 와 같은 와이파이·랜에 있어야 해요)' + diag);
+  }
   catch (e) { paintSpkList(e.message.includes('Failed to fetch') ? 'NAS 서버에 연결하지 못했어요' : e.message); }
 }
 function openSpk(){
