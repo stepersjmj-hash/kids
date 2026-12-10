@@ -468,13 +468,20 @@
   #routineDlg.off .rtRow { opacity:.45; }
   #routineDlg .btns #rtSave { background:var(--accent); border-color:var(--accent); color:#fff; }
   #btnRoutine.on { background:#fff3dc; border-color:#f0c98a; }
-  #choiceDlg .opts { display:flex; flex-direction:column; gap:8px; }
-  #choiceDlg .opts button { min-height:48px; padding:8px 16px 6px; border-radius:14px; background:#fff; border:1px solid var(--line2); font:400 16px/22px var(--jua); display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; }
-  #choiceDlg .opts button small { font:400 12px/16px var(--gowun); color:var(--sub); }
-  #choiceDlg .opts button:hover { background:#fff3dc; }
-  #choiceDlg .opts .danger { color:var(--danger); border-color:#f3c9c3; }
-  #choiceDlg .opts .danger:hover { background:#fff0ee; }
-  #choiceDlg .opts .cancel { align-items:center; min-height:40px; background:var(--bg); }
+  #btnSpk.on { background:var(--ok); border-color:var(--ok); color:var(--ok-ink); }
+  body.app #btnSpk { display:none; }
+  #spkDlg .opts .on { background:#e8fbef; border-color:#3ddc84; }
+  #spkDlg .opts [hidden] { display:none; }
+  #spkVolRow { display:flex; align-items:center; gap:10px; font:400 15px/1 var(--jua); }
+  #spkVolRow input { flex:1; accent-color:var(--accent); }
+  #spkVolRow[hidden] { display:none; }
+  #choiceDlg .opts, #spkDlg .opts { display:flex; flex-direction:column; gap:8px; }
+  #choiceDlg .opts button, #spkDlg .opts button { min-height:48px; padding:8px 16px 6px; border-radius:14px; background:#fff; border:1px solid var(--line2); font:400 16px/22px var(--jua); display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; }
+  #choiceDlg .opts button small, #spkDlg .opts button small { font:400 12px/16px var(--gowun); color:var(--sub); }
+  #choiceDlg .opts button:hover, #spkDlg .opts button:hover { background:#fff3dc; }
+  #choiceDlg .opts .danger, #spkDlg .opts .danger { color:var(--danger); border-color:#f3c9c3; }
+  #choiceDlg .opts .danger:hover, #spkDlg .opts .danger:hover { background:#fff0ee; }
+  #choiceDlg .opts .cancel, #spkDlg .opts .cancel { align-items:center; min-height:40px; background:var(--bg); }
   #catDlg .btns #catDlgClose { background:var(--accent); border-color:var(--accent); color:#fff; }
 
   /* ---------- TV 골라 보기 (↓) ---------- */
@@ -667,6 +674,7 @@
       <div class="row"><input id="urlInput" placeholder="링크 붙여넣기 (여러 개는 공백으로 구분)"><button id="btnAdd">넣기</button></div>
     </div>
     <div id="tools">
+      <button id="btnSpk" title="스피커로 듣기: 구글 홈·네스트 스피커나 멀티룸 그룹에서 소리만 재생 (NAS 서버가 조종)">🔊 <span>스피커로</span></button>
       <button id="btnNas" title="NAS 의 kids 폴더 영상을 폴더별 카테고리로 가져오기 (이미 있는 건 건너뜀)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v6.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/><path d="M12 10.5v5M9.5 13l2.5 2.5 2.5-2.5"/></svg><span>NAS에서 가져오기</span></button>
       <button id="btnRoutine" title="아침 루틴: 정한 시각에 TV 하이쮸 앱이 켜져 카테고리를 재생 (TV 앱 v1.6+)">⏰ 아침 루틴</button>
       <button id="btnImportYt" title="구글 계정의 좋아요·재생목록에서 가져오기">유튜브에서 가져오기</button>
@@ -748,6 +756,13 @@
   <div class="rtRow"><span>카테고리</span><select id="rtCat"></select></div>
   <small id="rtNext"></small>
   <div class="btns"><span class="sp"></span><button id="rtCancel">취소</button><button id="rtSave">저장</button></div>
+</div></div>
+<div id="spkDlg" class="dlg" hidden><div class="box">
+  <b>🔊 스피커로 듣기</b>
+  <small id="spkInfo">소리만 스피커에서 나와요 (영상은 안 보여요). 멀티룸 그룹을 고르면 묶인 스피커 모두에서 나와요.</small>
+  <div class="opts" id="spkList"></div>
+  <div id="spkVolRow" hidden><span>음량</span><input type="range" id="spkVol" min="0" max="100" step="1"><b id="spkVolTxt"></b></div>
+  <div class="opts"><button id="spkStop" class="danger" hidden>스피커 끄기<small>스피커 재생을 멈추고 이 화면에서 다시 봐요</small></button><button id="spkRescan">다시 찾기</button><button class="cancel" id="spkClose">닫기</button></div>
 </div></div>
 <div id="choiceDlg" class="dlg" hidden><div class="box">
   <b id="choiceTitle"></b>
@@ -2542,9 +2557,12 @@ function handleAddParam(raw){
    tv: 명령을 받아 재생하고, 리모컨이 붙어 있으면 상태(state)를 보냄 */
 const REMOTE_API = NAS_API;
 let castOn = false, tvOnline = false, tvState = null, remoteOnline = false, rmSeq = -1;
-const casting = () => castOn && !TVAPP;
+const casting = () => (castOn || !!spk) && !TVAPP;
+let spk = null, spkState = null;   // 스피커로 보내는 중이면 {id, name} — 아래 '스피커로 듣기'
+const castState = () => spk ? spkState : tvState;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function castSend(msg, to = 'tv'){
+  if (spk && to === 'tv') return spkCtl(msg);
   if (!loggedIn()) return false;
   try {
     const r = await fetch(REMOTE_API + '/kids/remote/send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + gToken }, body: JSON.stringify({ to, msg }) });
@@ -2555,6 +2573,7 @@ async function castSend(msg, to = 'tv'){
 }
 // remote → TV: 이 영상 틀어 (TV 목록에 없으면 TV 가 추가). cat = 이 기기에서 보던 카테고리 → TV 도 그 안에서 이어 재생
 function castPlay(i, t){
+  if (spk) return spkPlay(i, t);
   const it = items[i]; if (!it) return;
   idx = i; render();
   castSend({ type: 'play', id: it.id, t: t || 0, cat: curCat(), item: { id: it.id, title: it.title, ...(startOf(it) ? { start: startOf(it) } : {}), ...rateField(it), ...(it.cat ? { cat: it.cat } : {}) } });
@@ -2562,19 +2581,22 @@ function castPlay(i, t){
   castPaint();
 }
 function castTimes(){
-  const s = tvState; if (!s) return { cur: 0, dur: 0 };
+  const s = castState(); if (!s) return { cur: 0, dur: 0 };
   const cur = s.cur + (s.playing ? (Date.now() - s.at) / 1000 * (s.rate || 1) : 0);
   return { cur: Math.min(cur, s.dur || cur), dur: s.dur || 0 };
 }
 function castPaint(){
   document.body.classList.toggle('casting', casting());
   $('#btnCast').hidden = TVAPP || !loggedIn() || !(tvOnline || castOn);
-  $('#btnCast').classList.toggle('on', casting());
-  $('#btnCast span').textContent = casting() ? 'TV 연결됨' : 'TV로';
+  $('#btnCast').classList.toggle('on', casting() && !spk);
+  $('#btnCast span').textContent = casting() && !spk ? 'TV 연결됨' : 'TV로';
+  $('#btnSpk').classList.toggle('on', !!spk);
+  $('#btnSpk span').textContent = spk ? spk.name : '스피커로';
   if (!casting()) return;
-  const s = tvState;
+  const s = castState();
   $('#btnPlay').classList.toggle('playing', !!(s && s.playing));
-  showCover(s && s.title ? `📺 TV에서 재생 중 — ${s.title}` : '📺 TV 에 연결됨 — 목록에서 영상을 고르세요', s && s.id && !isNas({ id: s.id }) ? s.id : undefined);
+  const where = spk ? `🔊 ${spk.name}` : '📺 TV';
+  showCover(s && s.title ? `${where}에서 ${s.loading ? '준비 중' : '재생 중'} — ${s.title}` : `${where} 에 연결됨 — 목록에서 영상을 고르세요`, s && s.id && !isNas({ id: s.id }) ? s.id : undefined);
   if (s && s.id) {
     const j = items.findIndex(x => x.id === s.id);
     if (j !== idx) { idx = j; render(); }
@@ -2583,10 +2605,11 @@ function castPaint(){
   tickProgress();
 }
 async function castToggle(){
-  if (casting()) {   // 끊기: TV 는 계속 재생, 이 화면은 그냥 멈춘 채로
+  if (casting() && !spk) {   // 끊기: TV 는 계속 재생, 이 화면은 그냥 멈춘 채로
     castOn = false; castPaint(); showCover('TV 연결을 끊었어요 (TV 는 계속 재생)'); setPlayIcon(false); return;
   }
   if (!tvOnline) { toast('TV 의 하이쮸 앱이 안 열려 있어요 (같은 구글 계정으로 로그인 필요)'); return; }
+  spk = null;   // 스피커로 듣던 중이면 그 연결은 놓음(스피커는 계속 재생 — 끄려면 🔊 에서)
   // 지금 보던 영상이 있으면 그 자리부터 TV 에서 이어 재생
   // (이 화면에서 실제로 보던 중일 때만 — 이미 TV 가 재생 중인 걸 다시 연결하는 거면 처음부터 다시 틀지 않음)
   let t = 0, st = -1; const had = idx >= 0 && items[idx];
@@ -2658,6 +2681,110 @@ async function remoteLoop(){
   }
 }
 remoteLoop();
+
+/* ---------- 스피커로 듣기 (2026-12-10) ----------
+   구글 홈·네스트 스피커·멀티룸 그룹에서 소리만 재생. NAS Reelsnap(mjdownloader kids-cast.js)이 집 랜에서 스피커를 찾아 조종하고,
+   유튜브·NAS 영상을 mp3 로 만들어 스피커에 넘김. 재생 목록(지금 재생 순서)도 서버가 들고 있어 이 화면을 닫아도 계속 재생.
+   켜면 casting() 이 참 → TV로 보내기와 같은 자리(playIndex·step·togglePlay·막대)에서 castPlay/castSend 가 여기로 옴.
+   허용: 서버 KIDS_CAST_ALLOW 에 든 구글 계정만 (403 이면 안내) */
+const CAST_API = NAS_API;
+async function spkFetch(path, body){
+  const r = await fetch(CAST_API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + gToken }, body: JSON.stringify(body) } : { headers: { Authorization: 'Bearer ' + gToken }, cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('오류 ' + r.status));
+  return j;
+}
+function spkApply(j){
+  if (!j || !spk || j.dev !== spk.id) return;
+  if (j.error && (!spkState || spkState.error !== j.error)) toast('🔊 ' + j.error, 3000);
+  spkState = { id: j.id, title: j.title, cur: j.cur || 0, dur: j.dur || 0, playing: !!j.playing, loading: !!j.loading, rate: j.rate || 1, volume: j.volume, error: j.error, at: Date.now() };
+  if (typeof j.volume === 'number' && !$('#spkDlg').hidden && document.activeElement !== $('#spkVol')) paintSpkVol(j.volume);
+  castPaint();
+}
+// 이 영상부터 지금 재생 순서(카테고리·랜덤 반영)대로 스피커에 넘김. t = 그 영상의 시작 위치(이 화면에서 보던 자리)
+async function spkPlay(i, t){
+  const it = items[i]; if (!it || !spk) return;
+  idx = i; rebuildOrder();
+  const seq = order.includes(i) ? order : [i], pos = seq.indexOf(i);
+  const list = seq.map((k, n) => ({ id: items[k].id, title: items[k].title || items[k].id, start: n === pos && t > 1 ? Math.floor(t) : startOf(items[k]), rate: rateOf(items[k]) }));
+  spkState = { ...(spkState || {}), id: it.id, title: it.title, cur: 0, dur: 0, playing: true, loading: true, at: Date.now() };
+  render(); castPaint();
+  try { spkApply(await spkFetch('/kids/cast/play', { dev: spk.id, items: list, pos, loop: !!settings.loop })); }
+  catch (e) { toast('🔊 스피커로 못 보냈어요: ' + e.message, 3000); }
+}
+async function spkCtl(msg){
+  if (!spk) return false;
+  const body = msg.type === 'step' ? { cmd: msg.dir < 0 ? 'prev' : 'next' } : msg.type === 'toggle' ? { cmd: 'toggle' } : msg.type === 'seek' ? { cmd: 'seek', t: msg.t } : null;
+  if (!body) return false;
+  if (body.cmd === 'toggle' && spkState) { spkState.cur = castTimes().cur; spkState.playing = !spkState.playing; spkState.at = Date.now(); castPaint(); }   // 바로 반응
+  try { spkApply(await spkFetch('/kids/cast/ctl', { dev: spk.id, ...body })); return true; }
+  catch (e) { toast('🔊 ' + e.message, 3000); return false; }
+}
+function paintSpkVol(v){ $('#spkVolRow').hidden = false; $('#spkVol').value = Math.round(v * 100); $('#spkVolTxt').textContent = Math.round(v * 100); }
+let spkDevs = [];
+function paintSpkList(msg){
+  const box = $('#spkList'); box.innerHTML = '';
+  if (msg) { const s = document.createElement('small'); s.textContent = msg; box.appendChild(s); return; }
+  for (const d of spkDevs) {
+    const b = document.createElement('button');
+    b.textContent = (d.group ? '🔊🔊 ' : '🔊 ') + d.name;
+    const sm = document.createElement('small'); sm.textContent = d.group ? '스피커 그룹' + (spk && spk.id === d.id ? ' · 연결됨' : '') : d.model + (spk && spk.id === d.id ? ' · 연결됨' : ''); b.appendChild(sm);
+    if (spk && spk.id === d.id) b.className = 'on';
+    b.onclick = () => spkChoose(d);
+    box.appendChild(b);
+  }
+}
+async function spkScan(force){
+  paintSpkList('스피커를 찾는 중…');
+  try { spkDevs = (await spkFetch('/kids/cast/devices' + (force ? '?refresh=1' : ''))).devices || []; paintSpkList(spkDevs.length ? '' : '스피커를 못 찾았어요 (NAS 와 같은 와이파이·랜에 있어야 해요)'); }
+  catch (e) { paintSpkList(e.message.includes('Failed to fetch') ? 'NAS 서버에 연결하지 못했어요' : e.message); }
+}
+function openSpk(){
+  if (!loggedIn()) { toast('스피커로 들으려면 먼저 로그인해 주세요'); return; }
+  $('#spkStop').hidden = !spk; $('#spkVolRow').hidden = !(spk && spkState && typeof spkState.volume === 'number');
+  if (!$('#spkVolRow').hidden) paintSpkVol(spkState.volume);
+  $('#spkDlg').hidden = false;
+  spkScan(false);
+}
+async function spkChoose(d){
+  if (spk && spk.id === d.id) { $('#spkDlg').hidden = true; return; }
+  // 지금 이 화면에서 보던 영상이 있으면 그 자리부터 스피커로
+  let t = 0, st = -1; const had = idx >= 0 && items[idx] && !casting();
+  if (had) { try { st = ctl().getPlayerState(); t = ctl().getCurrentTime() || 0; ctl().pauseVideo(); } catch {} }
+  castOn = false; spk = { id: d.id, name: d.name }; spkState = null;
+  $('#spkDlg').hidden = true;
+  if (had && (st === 1 || st === 2 || st === 3)) spkPlay(idx, t);
+  else {
+    castPaint();
+    try { const j = await spkFetch('/kids/cast/ctl', { dev: spk.id, cmd: 'hello' }); spkApply(j); } catch (e) { toast('🔊 ' + e.message, 3000); }
+  }
+  toast(`🔊 ${d.name}에 연결했어요 — 목록에서 고르면 스피커에서 나와요`, 3000);
+}
+async function spkStop(){
+  const d = spk; if (!d) return;
+  $('#spkDlg').hidden = true;
+  spk = null; spkState = null; castPaint(); setPlayIcon(false);
+  showCover(`🔊 ${d.name} 스피커를 껐어요`);
+  try { await spkFetch('/kids/cast/ctl', { dev: d.id, cmd: 'stop' }); } catch (e) { toast('🔊 ' + e.message, 3000); }
+}
+$('#btnSpk').onclick = openSpk;
+$('#spkClose').onclick = () => { $('#spkDlg').hidden = true; };
+$('#spkDlg').onclick = e => { if (e.target === $('#spkDlg')) $('#spkDlg').hidden = true; };
+$('#spkRescan').onclick = () => spkScan(true);
+$('#spkStop').onclick = spkStop;
+{
+  let volT = 0;
+  $('#spkVol').oninput = () => {
+    $('#spkVolTxt').textContent = $('#spkVol').value;
+    clearTimeout(volT);
+    volT = setTimeout(() => { if (spk) spkFetch('/kids/cast/ctl', { dev: spk.id, cmd: 'volume', level: $('#spkVol').value / 100 }).catch(e => toast('🔊 ' + e.message)); }, 250);
+  };
+}
+// 스피커 상태: 화면이 보일 때 1.5초마다
+setInterval(async () => {
+  if (!spk || document.hidden || !loggedIn()) return;
+  try { spkApply(await spkFetch('/kids/cast/state?dev=' + encodeURIComponent(spk.id))); } catch {}
+}, 1500);
 
 /* ---------- 아침 루틴 (2026-12-09) ----------
    PC·폰: 도구 줄 '⏰ 아침 루틴' → #routineDlg 에서 켜기·시각·요일·카테고리 → routine 저장(save → 드라이브 동기화로 TV 에).

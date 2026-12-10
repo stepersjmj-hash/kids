@@ -36,6 +36,16 @@ eelsnap\` 에 덮어쓰고
   (driveSync 를 막지 않으면 가짜 토큰으로 드라이브 401 → gToken 이 지워짐). 같은 출처라 두 탭이 localStorage 를 공유함에 주의
 - NAS 반영: server.js 를 `\\mjj\docker\reelsnap\` 에 복사 → Container Manager 에서 reelsnap 프로젝트 빌드(정지 → 빌드 → 시작)
 
+## 스피커로 듣기 (2026-12-10)
+- 페이지 `#btnSpk`(#tools 맨 앞, body.app 숨김) → `#spkDlg`(`openSpk`: `/kids/cast/devices` 목록·음량 `#spkVol`·`#spkStop`) → `spkChoose(d)` 가 `spk={id,name}`(세션 한정, castOn 끔) 로 켬.
+  `casting()` = (castOn || spk) && !TVAPP 라 TV로 보내기의 가로채기(`castPlay`/`castSend`)가 spk 면 `spkPlay(i,t)`(지금 `order` 를 통째로 {id,title,start,rate} 목록 + pos + loop 로 POST) / `spkCtl`(toggle·step→next/prev·seek)로 감.
+  상태는 `spkState`(1.5초 폴링 `/kids/cast/state`, 화면 보일 때만) — `castState()` 가 spk 면 spkState, 아니면 tvState 를 줘서 castTimes·castPaint 가 같이 씀. TV 버튼(castToggle)은 spk 를 놓기만 함(스피커는 계속).
+- 서버 = mjdownloader `kids-cast.js`(의존성 없음: mDNS legacy unicast 로 `_googlecast._tcp` 찾기 + Cast v2 TLS/protobuf 직접 구현, Default Media Receiver CC1AD845) + server.js `castMp3`(유튜브 yt-dlp·`nas:` 는 /kids 볼륨 파일을 ffmpeg 로 mp3, `/tmp/reelsnap_cast` 최근 60개 캐시).
+  스피커는 **랜 주소** `http://<서버 랜 IP>:<PORT>/kids/cast/media?k=` 로 받아 감(TLS 연결의 localAddress, `CAST_MEDIA_BASE` 로 바꿈) — DDNS 는 스피커가 구글 DNS 를 써서 헤어핀이 필요해 피함. 큐는 서버가 들고 IDLE/FINISHED 면 다음 곡, PLAYING 이면 다음 mp3 미리 만듦.
+  허용: 토큰 메일이 `KIDS_CAST_ALLOW` 또는 NAS 폴더의 `kids-cast-allow.txt`(git 제외)에 있어야 함(없으면 403). 테스트 토큰(`KIDS_REMOTE_TEST=1`)은 통과.
+- 로컬 시험(2026-12-10 확인: 기기 8개 찾기, 미니스피커로 NAS mp3 재생·일시정지·이동·끝나면 다음·정지·음량): `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; $env:KIDS_DIR='\\mjj\web\site\mjimage\kids'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` + 가짜 토큰(TV로 보내기 시험과 같음).
+  스피커로 시험할 땐 음량을 먼저 낮추고 끝나면 되돌릴 것. 이 PC 의 winget yt-dlp 는 유튜브가 전부 'not available' 이라 유튜브 곡은 NAS 에서 확인
+
 ## 아침 루틴 (2026-12-09, TV 앱 v1.6)
 - 페이지: `routine` = {on, time:'HH:MM', days:[0..6, 0=일 — 빈 배열 = 매일], cat}(localStorage `home-playlist-routine`). PC·폰 도구 줄 `#btnRoutine` → `#routineDlg`(`openRoutine`), 켜져 있으면 버튼 `.on`.
   드라이브 파일에 `routine`, 서명 `stateSig(arr, cs, col, rt)` 4번째 인자(JSON). 원격만 바뀜 = 원격 값(예전 파일엔 키가 없으면 로컬 유지), 둘 다 = 로컬. renameCat·deleteCat 이 routine.cat 을 따라 바꿈.
