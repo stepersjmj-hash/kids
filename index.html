@@ -466,6 +466,7 @@
   #rtDays button { width:36px; height:36px; border-radius:50%; background:#fff; border:1px solid var(--line2); font:400 14px/1 var(--jua); padding-top:2px; color:var(--sub2); }
   #rtDays button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   #routineDlg.off .rtRow { opacity:.45; }
+  #routineDlg #rtVolRow[hidden] { display:none; }
   #routineDlg .btns #rtSave { background:var(--accent); border-color:var(--accent); color:#fff; }
   #btnRoutine.on { background:#fff3dc; border-color:#f0c98a; }
   #btnSpk.on { background:var(--ok); border-color:var(--ok); color:var(--ok-ink); }
@@ -749,11 +750,13 @@
 <!-- 고르기 창 (askChoice): 제목·설명 + 큰 선택 버튼들 + 취소 -->
 <div id="routineDlg" class="dlg" hidden><div class="box">
   <b>⏰ 아침 루틴</b>
-  <small>정한 시각에 TV 의 하이쮸 앱이 저절로 켜져 고른 카테고리를 처음부터 재생해요. TV 와 같은 구글 계정으로 로그인돼 있어야 TV 로 넘어가요 (TV 앱 v1.6 이상).</small>
+  <small id="rtDesc">정한 시각에 TV 의 하이쮸 앱이 저절로 켜져 고른 카테고리를 처음부터 재생해요. TV 와 같은 구글 계정으로 로그인돼 있어야 TV 로 넘어가요 (TV 앱 v1.6 이상).</small>
   <label class="rtOn"><input type="checkbox" id="rtOn"> <span>루틴 켜기</span></label>
   <div class="rtRow"><span>시각</span><input type="time" id="rtTime" value="07:30"></div>
   <div class="rtRow"><span>요일</span><div id="rtDays"></div></div>
   <div class="rtRow"><span>카테고리</span><select id="rtCat"></select></div>
+  <div class="rtRow"><span>재생할 곳</span><select id="rtSpk"></select></div>
+  <div class="rtRow" id="rtVolRow"><span>음량</span><select id="rtVol"></select></div>
   <small id="rtNext"></small>
   <div class="btns"><span class="sp"></span><button id="rtCancel">취소</button><button id="rtSave">저장</button></div>
 </div></div>
@@ -2794,8 +2797,10 @@ const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 const routineText = rt => {
   if (!rt || !rt.on) return '꺼짐';
   const d = rt.days && rt.days.length && rt.days.length < 7 ? (rt.days.join() === '1,2,3,4,5' ? '평일' : rt.days.slice().sort().map(x => DAY_NAMES[x]).join('·')) : '매일';
-  return `${d} ${rt.time} · ${rt.cat || '전체'}`;
+  return `${d} ${rt.time} · ${rt.cat || '전체'}` + (rt.spk ? ` · 🔊 ${rt.spk.name}` : '');
 };
+const RT_DESC_TV = '정한 시각에 TV 의 하이쮸 앱이 저절로 켜져 고른 카테고리를 처음부터 재생해요. TV 와 같은 구글 계정으로 로그인돼 있어야 TV 로 넘어가요 (TV 앱 v1.6 이상).';
+const RT_DESC_SPK = '정한 시각에 NAS 가 고른 스피커에서 카테고리를 처음부터 소리로 틀어요 (TV 는 안 켜져요). 이 화면을 닫아 둬도 돼요.';
 function paintRoutineBtn(){ const b = $('#btnRoutine'); if (!b) return; b.classList.toggle('on', !!(routine && routine.on)); b.title = '아침 루틴: ' + routineText(routine); }
 function openRoutine(){
   const dlg = $('#routineDlg'), rt = routine || { on: true, time: '07:30', days: [1, 2, 3, 4, 5], cat: curCat() };
@@ -2805,15 +2810,39 @@ function openRoutine(){
   const sel = $('#rtCat'); sel.innerHTML = '';
   for (const c of ['', ...cats]) { const o = document.createElement('option'); o.value = c; o.textContent = c || '전체'; sel.appendChild(o); }
   sel.value = cats.includes(rt.cat) ? rt.cat : '';
+  // 재생할 곳: TV 앱 / 스피커(NAS 가 그 시각에 틀어 줌). 스피커 목록은 NAS 에서 받아 옴 (로그인 필요)
+  const where = $('#rtSpk'), vol = $('#rtVol');
+  const opt = (box, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; box.appendChild(o); };
+  where.innerHTML = ''; opt(where, '', '📺 TV 앱');
+  if (rt.spk) opt(where, rt.spk.id, '🔊 ' + rt.spk.name);
+  where.value = rt.spk ? rt.spk.id : '';
+  vol.innerHTML = ''; opt(vol, '', '스피커 그대로');
+  for (let v = 10; v <= 100; v += 10) opt(vol, String(v), v + '%');
+  vol.value = rt.spk && rt.spk.volume != null ? String(Math.round(rt.spk.volume * 100)) : '';
+  if (loggedIn()) spkFetch('/kids/cast/devices').then(j => {
+    const keep = where.value;
+    for (const d of j.devices || []) if (!(rt.spk && rt.spk.id === d.id)) opt(where, d.id, (d.group ? '🔊🔊 ' : '🔊 ') + d.name);
+    where.value = keep;
+  }).catch(e => { if (!rt.spk) opt(where, '-', '(스피커 목록 못 받음: ' + e.message + ')'); });
   const box = $('#rtDays'); box.innerHTML = '';
   [1, 2, 3, 4, 5, 6, 0].forEach(d => {   // 월요일부터
     const b = document.createElement('button'); b.textContent = DAY_NAMES[d]; b.classList.toggle('on', days.has(d));
     b.onclick = () => { days.has(d) ? days.delete(d) : days.add(d); b.classList.toggle('on', days.has(d)); paint(); };
     box.appendChild(b);
   });
-  const draft = () => ({ on: $('#rtOn').checked, time: $('#rtTime').value || '07:30', days: [...days].sort(), cat: sel.value });
-  const paint = () => { dlg.classList.toggle('off', !$('#rtOn').checked); $('#rtNext').textContent = $('#rtOn').checked ? (days.size ? '→ ' + routineText(draft()) : '요일을 하나 이상 고르세요') : '루틴이 꺼져 있어요'; };
-  $('#rtOn').onchange = paint; $('#rtTime').oninput = paint; sel.onchange = paint; paint();
+  const draft = () => {
+    const d = { on: $('#rtOn').checked, time: $('#rtTime').value || '07:30', days: [...days].sort(), cat: sel.value };
+    const o = where.selectedOptions[0];
+    if (where.value && where.value !== '-') d.spk = { id: where.value, name: o.textContent.replace(/^🔊+\s*/, ''), ...(vol.value ? { volume: vol.value / 100 } : {}) };
+    return d;
+  };
+  const paint = () => {
+    dlg.classList.toggle('off', !$('#rtOn').checked);
+    const spkOn = !!where.value && where.value !== '-';
+    $('#rtVolRow').hidden = !spkOn; $('#rtDesc').textContent = spkOn ? RT_DESC_SPK : RT_DESC_TV;
+    $('#rtNext').textContent = $('#rtOn').checked ? (days.size ? '→ ' + routineText(draft()) : '요일을 하나 이상 고르세요') : '루틴이 꺼져 있어요';
+  };
+  $('#rtOn').onchange = paint; $('#rtTime').oninput = paint; sel.onchange = paint; where.onchange = paint; vol.onchange = paint; paint();
   const close = () => { dlg.hidden = true; dlg.onclick = null; };
   $('#rtCancel').onclick = close;
   dlg.onclick = e => { if (e.target === dlg) close(); };
@@ -2822,19 +2851,42 @@ function openRoutine(){
     if (d.on && !d.days.length) { toast('요일을 하나 이상 고르세요'); return; }
     if (d.days.length === 7) d.days = [];   // 매일
     routine = d; save(); paintRoutineBtn(); close();
-    toast(d.on ? `⏰ 아침 루틴 저장: ${routineText(d)}` + (loggedIn() ? ' — 드라이브로 TV 에 넘어가요' : ' — TV 로 보내려면 로그인하세요') : '아침 루틴을 껐어요', 3500);
+    pushSpkRoutine(true);
+    toast(d.on ? `⏰ 아침 루틴 저장: ${routineText(d)}` + (d.spk ? (loggedIn() ? ' — NAS 가 그 시각에 스피커로 틀어요' : ' — 스피커로 틀려면 로그인하세요') : loggedIn() ? ' — 드라이브로 TV 에 넘어가요' : ' — TV 로 보내려면 로그인하세요') : '아침 루틴을 껐어요', 3500);
   };
   dlg.hidden = false;
 }
 $('#btnRoutine').onclick = openRoutine;
 // TV 앱: 루틴을 앱에 넘겨 알람을 걸게 함 (v1.5 이하 앱엔 setRoutine 이 없음)
 function pushRoutine(){
-  paintRoutineBtn();
+  paintRoutineBtn(); pushSpkRoutine();
   if (!TVAPP || !window.KidsTV || typeof KidsTV.setRoutine !== 'function') return;
-  try { KidsTV.setRoutine(JSON.stringify(routine && routine.on ? routine : { on: false })); } catch (e) { console.warn(e); }
+  try { KidsTV.setRoutine(JSON.stringify(routine && routine.on && !routine.spk ? routine : { on: false })); } catch (e) { console.warn(e); }   // 스피커 루틴이면 TV 는 안 켬
   setTimeout(paintAppVer, 600);   // 앱이 알람을 건 뒤(메인 스레드에서) 다음 시각을 다시 읽음
 }
 if (TVAPP) setInterval(paintAppVer, 60000);   // 알람이 울리고 나면 다음 날 시각으로
+// 스피커 루틴(routine.spk): NAS 서버에 루틴 + 그 카테고리 곡 목록(지금 순서)을 맡겨 두면 서버가 그 시각에 스피커로 틀어 줌 (2026-12-10).
+// 루틴은 드라이브로 기기끼리 맞춰지고, 각 기기는 열릴 때·루틴/목록이 바뀔 때 보낸 내용이 달라졌으면 다시 보냄(서버는 이미지를 다시 빌드하면 잊으므로 페이지가 열릴 때마다 한 번)
+let spkRtSig = null, spkRtT = 0;
+function spkRoutinePayload(){
+  const rt = routine;
+  if (!rt || !rt.on || !rt.spk) return { on: false };
+  const c = cats.includes(rt.cat) ? rt.cat : '';
+  const list = items.filter(it => !c || it.cat === c).map(it => ({ id: it.id, title: it.title || it.id, start: startOf(it), rate: rateOf(it) }));
+  return { on: true, time: rt.time, days: rt.days || [], cat: c, dev: rt.spk.id, devName: rt.spk.name, volume: rt.spk.volume ?? null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul', items: list };
+}
+function pushSpkRoutine(now){
+  clearTimeout(spkRtT);
+  spkRtT = setTimeout(async () => {
+    if (!loggedIn()) return;
+    const body = spkRoutinePayload(), sig = JSON.stringify(body);
+    if (sig === spkRtSig) return;
+    if (spkRtSig === null && !body.on && !now) { spkRtSig = sig; return; }   // 처음 열었는데 스피커 루틴이 없으면 보낼 것 없음 (저장 버튼이면 꺼짐도 보냄)
+    try { await spkFetch('/kids/cast/routine', body); spkRtSig = sig; }
+    catch (e) { if (now) toast('🔊 스피커 루틴을 NAS 에 못 넘겼어요: ' + e.message, 3500); }
+  }, now ? 0 : 3000);
+}
+setInterval(() => pushSpkRoutine(), 60000);   // 로그인이 늦게 되거나 목록이 바뀐 경우
 // TV 앱이 루틴 알람으로 켜졌을 때 부름: 창 닫고 그 카테고리를 처음부터 재생 (플레이어가 아직이면 잠시 기다림)
 window.kidsTvRoutine = (tries = 0) => {
   if (!ready) { if (tries < 30) setTimeout(() => window.kidsTvRoutine(tries + 1), 1000); return; }
@@ -2853,7 +2905,7 @@ function paintAppVer(){
   const ver = SIM ? '흉내 모드' : appVer ? `앱 v${appVer}` + (appLatest && verNewer(appLatest, appVer) ? ` · 새 버전 v${appLatest}` : '') : '앱 v1.6 이하';
   // 아침 루틴 알람이 걸려 있으면 버전 오른쪽에 ⏰ + 다음 울릴 시각 (앱 v1.6+ 가 실제로 건 알람 = KidsTV.routineNext, 흉내 모드는 설정값) — 2026-12-09
   let at = 0;
-  try { at = SIM ? (routine && routine.on ? routineNextLocal(routine) : 0) : (typeof KidsTV.routineNext === 'function' ? +KidsTV.routineNext() : 0); } catch {}
+  try { at = SIM ? (routine && routine.on && !routine.spk ? routineNextLocal(routine) : 0) : (typeof KidsTV.routineNext === 'function' ? +KidsTV.routineNext() : 0); } catch {}
   let alarm = '';
   if (at > 0) {
     const d = new Date(at), now = new Date(), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
