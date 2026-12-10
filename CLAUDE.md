@@ -45,6 +45,8 @@ eelsnap\` 에 덮어쓰고
   허용: 토큰 메일이 `KIDS_CAST_ALLOW` 또는 NAS 폴더의 `kids-cast-allow.txt`(git 제외)에 있어야 함(없으면 403). 테스트 토큰(`KIDS_REMOTE_TEST=1`)은 통과.
 - 로컬 시험(2026-12-10 확인: 기기 8개 찾기, 미니스피커로 NAS mp3 재생·일시정지·이동·끝나면 다음·정지·음량): `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; $env:KIDS_DIR='\\mjj\web\site\mjimage\kids'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` + 가짜 토큰(TV로 보내기 시험과 같음).
   스피커로 시험할 땐 음량을 먼저 낮추고 끝나면 되돌릴 것.
+- **함정(2026-12-10)**: NAS 컨테이너(host 네트워크)에서 mDNS 가 받은 응답 0개(자기 질의 루프백도 없음 → 방화벽 추정) → 스피커 0개. 대체 = NAS `/docker/reelsnap/kids-cast-devices.txt` 수동 목록(id `m:IP:포트`).
+  유튜브 플레이어 안의 '기기로 전송'(크롬 자체 캐스트)은 PC 가 직접 찾는 것이라 이 기능과 무관 — 그게 된다고 NAS 가 찾는 건 아님
 - 아침 루틴 스피커(2026-12-10): `routine.spk` = {id, name, volume?}(드라이브 동기화되는 routine JSON 에 그대로). 루틴 창 `#rtSpk`(📺 TV 앱 = '' / 스피커 목록은 열 때 `/kids/cast/devices`)·`#rtVol`(''= 그대로, 10~100%).
   스피커면 `pushRoutine` 이 TV 앱엔 {on:false}(TV 안 켬, 흉내 모드 ⏰ 도 안 그림), `pushSpkRoutine()` 이 `POST /kids/cast/routine` {on,time,days,cat,dev,devName,volume,tz,items(그 카테고리 전체 순서)} — 보낸 내용 서명 `spkRtSig`(메모리만 → 페이지 열 때마다 한 번 보냄, 서버 재빌드 대비)가 같으면 안 보냄. 호출: pushRoutine(로드·드라이브 변경)·저장(now — 꺼짐도 보냄)·1분마다.
   서버(kids-cast.js): 계정(sub)별 하나, `kids-cast-routines.json`(이미지 안 /app, git 제외)에 저장, 15초마다 tz 기준 HH:MM·요일 맞으면 하루 한 번(`last`=날짜) 음량 맞추고 queue=items·loop 로 playAt(0). `GET /kids/cast/routine` = 요약+next.
