@@ -42,7 +42,8 @@ eelsnap\` 에 덮어쓰고
   상태는 `spkState`(1.5초 폴링 `/kids/cast/state`, 화면 보일 때만) — `castState()` 가 spk 면 spkState, 아니면 tvState 를 줘서 castTimes·castPaint 가 같이 씀. TV 버튼(castToggle)은 spk 를 놓기만 함(스피커는 계속).
 - 서버 = mjdownloader `kids-cast.js`(의존성 없음: mDNS legacy unicast 로 `_googlecast._tcp` 찾기 + Cast v2 TLS/protobuf 직접 구현, Default Media Receiver CC1AD845) + server.js `castMp3`(유튜브 yt-dlp·`nas:` 는 /kids 볼륨 파일을 ffmpeg 로 mp3, `/tmp/reelsnap_cast` 최근 60개 캐시).
   스피커는 **랜 주소** `http://<서버 랜 IP>:<PORT>/kids/cast/media?k=` 로 받아 감(TLS 연결의 localAddress, `CAST_MEDIA_BASE` 로 바꿈) — DDNS 는 스피커가 구글 DNS 를 써서 헤어핀이 필요해 피함. 큐는 서버가 들고 IDLE/FINISHED 면 다음 곡, PLAYING 이면 다음 mp3 미리 만듦.
-  허용: 토큰 메일이 `KIDS_CAST_ALLOW` 또는 NAS 폴더의 `kids-cast-allow.txt`(git 제외)에 있어야 함(없으면 403). 테스트 토큰(`KIDS_REMOTE_TEST=1`)은 통과.
+  허용: 토큰 메일이 `KIDS_CAST_ALLOW` 또는 NAS `/docker/reelsnap/config/kids-cast-allow.txt`(git 제외)에 있어야 함(없으면 403). 테스트 토큰(`KIDS_REMOTE_TEST=1`)은 통과.
+  config/ 는 compose 볼륨(`./config:/app/config:ro`, 2026-12-11) → 파일만 고쳐 올리면 빌드 없이 5초 안에 반영(파일 하나만 바인드하면 SMB 덮어쓰기 때 새 파일이 안 보여 폴더째).
 - 로컬 시험(2026-12-10 확인: 기기 8개 찾기, 미니스피커로 NAS mp3 재생·일시정지·이동·끝나면 다음·정지·음량): `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; $env:KIDS_DIR='\\mjj\web\site\mjimage\kids'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` + 가짜 토큰(TV로 보내기 시험과 같음).
   스피커로 시험할 땐 음량을 먼저 낮추고 끝나면 되돌릴 것.
 - **함정(2026-12-10, 해결)**: NAS 에서 스피커 0개(진단 '받은 응답 0개') = **DSM 방화벽**. Bonjour(5353)만 허용하면 응답 5개(자기 질의)뿐 — 스피커는 질의한 임시 포트로 답함 → 방화벽 규칙 '포트 모두 · 소스 서브넷 192.168.22.0/24 · 허용'(거부 규칙보다 위)으로 해결, 8대 자동 발견.
