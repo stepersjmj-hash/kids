@@ -1495,12 +1495,13 @@ function renderCats(){
     b.addEventListener('drop', e => { if (dragFrom < 0) return; e.preventDefault(); b.classList.remove('drop'); const i = view()[dragFrom]; dragFrom = -1; setItemCat(i, name); });
     el.appendChild(b);
   };
-  if (cats.length) { tab('', '전체', items.length); cats.forEach(n => tab(n, n, catCount(n))); }
+  // 편집 버튼은 맨 앞(2026-12-11 — 카테고리가 많으면 오른쪽 끝까지 밀어야 보였음)
   const ed = document.createElement('button');
   ed.className = 'tab edit'; ed.textContent = cats.length ? '편집' : '+ 카테고리 만들기';
   ed.title = '카테고리 추가·이름 바꾸기·지우기';
   ed.onclick = openCatDlg;
   el.appendChild(ed);
+  if (cats.length) { tab('', '전체', items.length); cats.forEach(n => tab(n, n, catCount(n))); }
 }
 // 영상 한 개의 카테고리 고르기
 function openCatPick(i){
