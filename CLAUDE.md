@@ -8,8 +8,7 @@
 - `ic_launcher.png` — 런처 아이콘 원본 (192px, 빨간 집 + 재생 삼각형. android-tv 의 mipmap-*(48~192px)·drawable(-xhdpi)/banner.png(320×180·640×360)과 같은 그림, 2026-10-10 교체)
 - `icons/icon-{180,192,512}.png` + `manifest.webmanifest` — 홈 화면·앱 바로가기(아이폰, 네이버 앱)용 정사각 아이콘(크림 배경, ic_launcher 에서 생성). 투명 favicon 만 있으면 네이버 바로가기가 글자 아이콘으로 떨어짐(2026-10-28). head 에 apple-touch-icon·manifest·og:image
 - mp3 다운로드(`.item .t .dl`, `downloadMp3`, PC·폰): `AUDIO_SERVERS` 순서로 `/audio?url=ID&start=초&fn=제목` 을 fetch → mp3(128k) blob 을 a[download].
-  1순위 **NAS Reelsnap** `https://stepersjmj.synology.me:8443`(mjdownloader 저장소 `server.js` 의 `handleAudio`, 2026-11-04 추가 — NAS 반영은 server.js 를 `\NAS\docker
-eelsnap\` 에 덮어쓰고
+  1순위 **NAS Reelsnap** `https://stepersjmj.synology.me:8443`(mjdownloader 저장소 `server.js` 의 `handleAudio`, 2026-11-04 추가 — NAS 반영은 server.js 를 `\\192.168.22.26\docker\reelsnap\` 에 덮어쓰고
   Container Manager 에서 빌드), 2순위 이 PC 의 `mp3-server.py`(`mp3.bat`, 127.0.0.1:8770, 같은 API + 예전 `/mp3?id=`). 연결 실패·404 는 다음 서버로, 그 밖의 오류는 토스트.
   서버 쪽: yt-dlp `-f bestaudio[ext=m4a]/bestaudio -x --audio-format mp3 --audio-quality 128K` (+ start 면 `--download-sections "*start-inf" --force-keyframes-at-cuts`), temp 경유.
   유튜브 오디오는 low(~50k)/medium(~130k) 두 단계뿐(256k 는 프리미엄 쿠키 필요 → 계정 위험·서버에 두지 말 것, 안 함). CORS `*` + `Expose-Headers: Content-Disposition`(파일명 `filename*=UTF-8''`).
