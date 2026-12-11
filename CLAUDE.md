@@ -44,7 +44,7 @@ eelsnap\` 에 덮어쓰고
 - tv: `tvHandle(m)` — play 는 목록에 없으면 `m.item` 으로 추가, 보낸 쪽 카테고리(`m.cat`, 그 영상이 안 든 카테고리면 전체)로 `setCat` 후 `playIndex`. 상태는 리모컨이 붙어 있을 때(`remoteOnline`, 서버 응답)만 `tvReport()` — `setPlayIcon` 때마다(400ms 디바운스) + 5초마다.
 - 로컬 시험: mjdownloader 에서 `PORT=3199 KIDS_REMOTE_TEST=1 node server.js`, 두 탭 `/?nas=http://127.0.0.1:3199`·`/?app=1&nas=…` 에서 `driveSync = async()=>{}; gToken='test:me'; gTokenExp=Date.now()+36e5`
   (driveSync 를 막지 않으면 가짜 토큰으로 드라이브 401 → gToken 이 지워짐). 같은 출처라 두 탭이 localStorage 를 공유함에 주의
-- NAS 반영: server.js 를 `\\mjj\docker\reelsnap\` 에 복사 → Container Manager 에서 reelsnap 프로젝트 빌드(정지 → 빌드 → 시작)
+- NAS 반영: server.js 를 `\\192.168.22.26\docker\reelsnap\` 에 복사 → Container Manager 에서 reelsnap 프로젝트 빌드(정지 → 빌드 → 시작)
 
 ## 스피커로 듣기 (2026-12-10)
 - 페이지 `#btnSpk`(#tools 맨 앞, body.app 숨김) → `#spkDlg`(`openSpk`: `/kids/cast/devices` 목록·음량 `#spkVol`·`#spkStop`) → `spkChoose(d)` 가 `spk={id,name}`(세션 한정, castOn 끔) 로 켬.
@@ -54,7 +54,7 @@ eelsnap\` 에 덮어쓰고
   스피커는 **랜 주소** `http://<서버 랜 IP>:<PORT>/kids/cast/media?k=` 로 받아 감(TLS 연결의 localAddress, `CAST_MEDIA_BASE` 로 바꿈) — DDNS 는 스피커가 구글 DNS 를 써서 헤어핀이 필요해 피함. 큐는 서버가 들고 IDLE/FINISHED 면 다음 곡, PLAYING 이면 다음 mp3 미리 만듦.
   허용: 토큰 메일이 `KIDS_CAST_ALLOW` 또는 NAS `/docker/reelsnap/config/kids-cast-allow.txt`(git 제외)에 있어야 함(없으면 403). 테스트 토큰(`KIDS_REMOTE_TEST=1`)은 통과.
   config/ 는 compose 볼륨(`./config:/app/config:ro`, 2026-12-11) → 파일만 고쳐 올리면 빌드 없이 5초 안에 반영(파일 하나만 바인드하면 SMB 덮어쓰기 때 새 파일이 안 보여 폴더째).
-- 로컬 시험(2026-12-10 확인: 기기 8개 찾기, 미니스피커로 NAS mp3 재생·일시정지·이동·끝나면 다음·정지·음량): `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; $env:KIDS_DIR='\\mjj\web\site\mjimage\kids'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` + 가짜 토큰(TV로 보내기 시험과 같음).
+- 로컬 시험(2026-12-10 확인: 기기 8개 찾기, 미니스피커로 NAS mp3 재생·일시정지·이동·끝나면 다음·정지·음량): `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; $env:KIDS_DIR='\\192.168.22.26\web\site\mjimage\kids'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` + 가짜 토큰(TV로 보내기 시험과 같음).
   스피커로 시험할 땐 음량을 먼저 낮추고 끝나면 되돌릴 것.
 - **함정(2026-12-10, 해결)**: NAS 에서 스피커 0개(진단 '받은 응답 0개') = **DSM 방화벽**. Bonjour(5353)만 허용하면 응답 5개(자기 질의)뿐 — 스피커는 질의한 임시 포트로 답함 → 방화벽 규칙 '포트 모두 · 소스 서브넷 192.168.22.0/24 · 허용'(거부 규칙보다 위)으로 해결, 8대 자동 발견.
   방화벽을 못 바꿀 때 대체 = NAS `/docker/reelsnap/kids-cast-devices.txt` 수동 목록(id `m:IP:포트`, 지금은 안 씀).
@@ -196,7 +196,7 @@ eelsnap\` 에 덮어쓰고
   동기화: listSig 에 `~rate`, 드라이브·JSON 에 rate, mergeLists 필드에 rate. 표시: 목록 행 썸네일 오른쪽 아래 `.thw .rt` 배지(폰 행 폭이 좁아 .sub 줄에 넣으면 mp3 버튼이 밀림), TV 격자 배지 '⏱ 0:10 · 1.5x'
 - NAS 영상(2026-11-10): 항목 id `nas:폴더/파일.mp4`(`isNas`/`nasRel`/`nasUrl`) = NAS Web Station `https://stepersjmj.synology.me/site/mjimage/kids/…`(Range 지원·폴더 목록 403, CORS 없음 → 재생은 `<video id="nasVideo">` 라 상관없음) 를 재생.
   목록·썸네일은 Reelsnap(mjdownloader `server.js` 의 `/kids/list`·`/kids/thumb`, docker-compose 볼륨 `/volume1/web/site/mjimage/kids:/kids:ro`, `NAS_API` = :8443, `?nas=http://127.0.0.1:3199` 로 바꿔 테스트 — 로컬 서버는
-  `$env:PORT=3199; $env:KIDS_DIR='\mjj\web\site\mjimage\kids'; node server.js`). `importNas()`(#btnNas, 도구 줄 맨 앞) = 폴더 → 카테고리, 새 파일 추가 + **NAS 에 없는 nas: 항목은 목록에서 뺌**(2026-11-11, NAS 영상만 있던 카테고리가 비면 그것도, 보던 영상이 빠지면 멈춤, 목록이 통째로 비면 confirm — 취소 시 그대로). **함정**: 컨테이너는 `reelsnap` 사용자로 돌아 `/kids/list` 가 EACCES → DSM File Station 에서 kids 폴더 속성 → 권한 → Everyone 읽기(하위 폴더·파일에 적용)로 해결(2026-11-11, 재빌드 불필요).
+  `$env:PORT=3199; $env:KIDS_DIR='\\192.168.22.26\web\site\mjimage\kids'; node server.js`). `importNas()`(#btnNas, 도구 줄 맨 앞) = 폴더 → 카테고리, 새 파일 추가 + **NAS 에 없는 nas: 항목은 목록에서 뺌**(2026-11-11, NAS 영상만 있던 카테고리가 비면 그것도, 보던 영상이 빠지면 멈춤, 목록이 통째로 비면 confirm — 취소 시 그대로). **함정**: 컨테이너는 `reelsnap` 사용자로 돌아 `/kids/list` 가 EACCES → DSM File Station 에서 kids 폴더 속성 → 권한 → Everyone 읽기(하위 폴더·파일에 적용)로 해결(2026-11-11, 재빌드 불필요).
   재생: `playIndex` 가 nas 면 `playNas`(유튜브 stopVideo + `#player-wrap.nas` 로 yt 숨김, 시작 시각은 `#t=초`), 아니면 `nasStop` 후 기존 경로. **플레이어 조작은 `ctl()`**(nasOn 이면 `VID` = 유튜브와 같은 이름의 video 래퍼) —
   진행 막대·스크럽·seekByTotal·togglePlay·applyRate·openStart 가 이걸 씀. 활성 유튜브의 onStateChange/onError 는 nasOn 이면 무시, 미리 받기는 다음이 nas 면 대기 플레이어 비움.
   video 이벤트: playing(덮개 숨김·속도·미리 받기)·ended(다음)·error(bad 표시 후 건너뜀). 썸네일 404 는 document error 캡처로 기본 그림(NAS_NOTHUMB). 목록 행은 mp3 다운 대신 'NAS'
