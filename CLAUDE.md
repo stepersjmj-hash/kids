@@ -26,6 +26,16 @@ eelsnap\` 에 덮어쓰고
 - 주소: https://stepersjmj-hash.github.io/kids/
 - main에 push하면 Pages가 자동 반영 (1~2분)
 
+## 관련 저장소 — mjdownloader (Reelsnap 서버)
+- https://github.com/stepersjmj-hash/mjdownloader (로컬 `C:\Users\stepe\Desktop\mj\mjdownloader`, 옵시디언 `프로젝트/mjdownloader 스펙.md`).
+  이 페이지의 **서버 쪽 기능은 전부 거기 `server.js`(+`kids-cast.js`)** 에 있고, NAS Docker 컨테이너 reelsnap 으로 돈다(`NAS_API` = `https://stepersjmj.synology.me:8443`, 컨테이너 PORT 3100).
+- kids 가 쓰는 경로: `/audio`(mp3 다운) · `/kids/list`·`/kids/thumb`(NAS 영상) · `/kids/remote/poll`·`/send`(TV로 보내기) · `/kids/cast/*`(스피커로 듣기·스피커 루틴).
+  페이지는 GitHub Pages(push 로 끝), 서버는 따로 반영 — 서버 경로를 바꾸면 **두 저장소를 같이 고치고 같이 문서화**.
+- NAS 반영: 바뀐 server.js·kids-cast.js(·docker-compose.yml)를 `\\192.168.22.26\docker\reelsnap\` 에 덮어쓰고 Container Manager 에서 정지 → 빌드 → 시작
+  (권한 분류기가 Claude 의 NAS 복사를 막으므로 **사용자가 직접** 복사·빌드). 설정 파일(`config/kids-cast-allow.txt` 등)은 볼륨이라 빌드 불필요.
+- 로컬 시험: mjdownloader 에서 `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` (아래 각 절 참고).
+- mjdownloader 쪽 규칙: 수정 전에 계획을 말하고 확인받기, 작업 후 그쪽 README·NAS_DEPLOYMENT.md 갱신.
+
 ## TV로 보내기 (리모컨식 캐스트, 2026-11-23)
 - 폰·PC 페이지(remote) → Reelsnap 중계(mjdownloader `server.js` 의 `/kids/remote/poll`·`/send`, `REMOTE_API` = `NAS_API`) → TV 앱 페이지(tv, TVAPP). 채널 = 구글 계정(서버가 Bearer 토큰을 tokeninfo 로 확인해 `sub`) → 짝짓기 없음, 둘 다 로그인 필요.
   전송은 긴 폴링(25초) — DSM 리버스 프록시가 SSE 를 버퍼링할 수 있어서. `remoteLoop()`: TV 는 늘, remote 는 화면 보일 때만. since=-1 첫 응답의 msgs 는 버림(지난 명령 재생 방지).
