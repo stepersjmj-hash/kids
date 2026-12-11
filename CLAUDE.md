@@ -51,7 +51,8 @@
   상태는 `spkState`(1.5초 폴링 `/kids/cast/state`, 화면 보일 때만) — `castState()` 가 spk 면 spkState, 아니면 tvState 를 줘서 castTimes·castPaint 가 같이 씀. TV 버튼(castToggle)은 spk 를 놓기만 함(스피커는 계속).
 - 서버 = mjdownloader `kids-cast.js`(의존성 없음: mDNS legacy unicast 로 `_googlecast._tcp` 찾기 + Cast v2 TLS/protobuf 직접 구현, Default Media Receiver CC1AD845) + server.js `castMp3`(유튜브 yt-dlp·`nas:` 는 /kids 볼륨 파일을 ffmpeg 로 mp3, `/tmp/reelsnap_cast` 최근 60개 캐시).
   스피커는 **랜 주소** `http://<서버 랜 IP>:<PORT>/kids/cast/media?k=` 로 받아 감(TLS 연결의 localAddress, `CAST_MEDIA_BASE` 로 바꿈) — DDNS 는 스피커가 구글 DNS 를 써서 헤어핀이 필요해 피함. 큐는 서버가 들고 IDLE/FINISHED 면 다음 곡, PLAYING 이면 다음 mp3 미리 만듦.
-  허용: 토큰 메일이 `KIDS_CAST_ALLOW` 또는 NAS `/docker/reelsnap/config/kids-cast-allow.txt`(git 제외)에 있어야 함(없으면 403). 테스트 토큰(`KIDS_REMOTE_TEST=1`)은 통과.
+  허용: 토큰 메일이 `KIDS_CAST_ALLOW` 또는 NAS `/docker/reelsnap/config/kids-cast-allow.txt`(git 제외)에 있어야 함(없으면 403).
+  또는 **PIN**(2026-12-11): `config/kids-cast-pin.txt` 첫 낱말 ↔ 헤더 `X-Kids-Pin`(server.js CORS Allow-Headers 에 추가). 페이지 `spkPin`(localStorage `home-playlist-spkpin`), `spkAuthed()` = loggedIn() || spkPin 이 스피커·루틴의 loggedIn() 자리를 대신, `askSpkPin`(prompt) — 401/403 에 `pin:true` 면 물음, `badPin` 이면 기억한 PIN 지움(잠금 문구 땐 유지). 서버 잠금: IP 5번/10분, 전체 20번/1시간 테스트 토큰(`KIDS_REMOTE_TEST=1`)은 통과.
   config/ 는 compose 볼륨(`./config:/app/config:ro`, 2026-12-11) → 파일만 고쳐 올리면 빌드 없이 5초 안에 반영(파일 하나만 바인드하면 SMB 덮어쓰기 때 새 파일이 안 보여 폴더째).
 - 로컬 시험(2026-12-10 확인: 기기 8개 찾기, 미니스피커로 NAS mp3 재생·일시정지·이동·끝나면 다음·정지·음량): `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; $env:KIDS_DIR='\\192.168.22.26\web\site\mjimage\kids'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` + 가짜 토큰(TV로 보내기 시험과 같음).
   스피커로 시험할 땐 음량을 먼저 낮추고 끝나면 되돌릴 것.
@@ -60,7 +61,10 @@
   유튜브 플레이어 안의 '기기로 전송'(크롬 자체 캐스트)은 PC 가 직접 찾는 것이라 이 기능과 무관 — 그게 된다고 NAS 가 찾는 건 아님
 - 아침 루틴 스피커(2026-12-10): `routine.spk` = {id, name, volume?}(드라이브 동기화되는 routine JSON 에 그대로). 루틴 창 `#rtSpk`(📺 TV 앱 = '' / 스피커 목록은 열 때 `/kids/cast/devices`)·`#rtVol`(''= 그대로, 10~100%).
   스피커면 `pushRoutine` 이 TV 앱엔 {on:false}(TV 안 켬, 흉내 모드 ⏰ 도 안 그림), `pushSpkRoutine()` 이 `POST /kids/cast/routine` {on,time,days,cat,dev,devName,volume,tz,items(그 카테고리 전체 순서)} — 보낸 내용 서명 `spkRtSig`(메모리만 → 페이지 열 때마다 한 번 보냄, 서버 재빌드 대비)가 같으면 안 보냄. 호출: pushRoutine(로드·드라이브 변경)·저장(now — 꺼짐도 보냄)·1분마다.
-  서버(kids-cast.js): 계정(sub)별 하나, `kids-cast-routines.json`(이미지 안 /app, git 제외)에 저장, 15초마다 tz 기준 HH:MM·요일 맞으면 하루 한 번(`last`=날짜) 음량 맞추고 queue=items·loop 로 playAt(0). `GET /kids/cast/routine` = 요약+next.
+  **2026-12-11 루틴은 집에 하나**: 서버 `RT={setting,at,rt}` 하나(계정별 아님). 페이지 `rtSetting(routine)` 을 `POST /kids/cast/routine {mode,setting,tz,items}` — mode 'save'(루틴 창 저장·renameCat·deleteCat), 'items'(설정이 서버와 같을 때만 곡 목록), 'init'(서버에 없을 때만).
+  `pullRoutine()`(2.5초 뒤·visibilitychange·1분마다·루틴 창 열기 전 최대 1.5초) → 서버 setting 이 다르면 `adoptRoutine` 이 routine 을 바꿔 save()(→ 드라이브 → 그 계정 TV 앱) + pushRoutine. 'items' 가 거절되면(ok:false) 서버 것을 따름 → 예전 루틴을 든 기기가 못 덮어씀.
+  로컬 확인: 출처가 다른 두 탭(localhost:8765 / 127.0.0.1:8765 = localStorage 따로)에 PIN 넣고 A 저장 → B 따라감, B 수정 → A 의 옛 값 items 푸시는 거절되고 A 가 따라감, A 끄기 → B 꺼짐.
+  (예전) 서버(kids-cast.js): 계정(sub)별 하나, `kids-cast-routines.json`(이미지 안 /app, git 제외)에 저장, 15초마다 tz 기준 HH:MM·요일 맞으면 하루 한 번(`last`=날짜) 음량 맞추고 queue=items·loop 로 playAt(0). `GET /kids/cast/routine` = 요약+next.
   로컬 확인(2026-12-10): 2분 뒤로 저장 → 그 분에 미니스피커가 10% 로 재생 시작, 끄고 저장하면 서버에서 지워짐 이 PC 의 winget yt-dlp 는 유튜브가 전부 'not available' 이라 유튜브 곡은 NAS 에서 확인
 
 ## 아침 루틴 (2026-12-09, TV 앱 v1.6)

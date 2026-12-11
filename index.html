@@ -866,7 +866,7 @@ function renameCat(old, name){
   if (cats.includes(name)) { toast('이미 있는 이름입니다'); return false; }
   cats[cats.indexOf(old)] = name;
   if (old in catCol) catCol[name] = catCol[old];   // 이름을 바꿔도 색은 그대로
-  if (routine && routine.cat === old) routine = { ...routine, cat: name };   // 아침 루틴도 따라감
+  if (routine && routine.cat === old) { routine = { ...routine, cat: name }; pushSpkRoutine(true); }   // 아침 루틴도 따라감(공유 루틴도 바꿈)
   items.forEach(it => { if (it.cat === old) it.cat = name; });
   if (settings.cat === old) settings.cat = name;
   catsChanged(); return true;
@@ -909,7 +909,7 @@ async function deleteCat(name){
     else idx = curId ? items.findIndex(x => x.id === curId) : -1;
   } else items.forEach(it => { if (it.cat === name) delete it.cat; });
   if (settings.cat === name) settings.cat = '';
-  if (routine && routine.cat === name) routine = { ...routine, cat: '' };   // 아침 루틴은 전체로
+  if (routine && routine.cat === name) { routine = { ...routine, cat: '' }; pushSpkRoutine(true); }   // 아침 루틴은 전체로(공유 루틴도 바꿈)
   catsChanged();
   toast(withItems ? `'${name}' 카테고리와 영상 ${n}개를 지웠어요` : `'${name}' 카테고리를 지웠어요` + (n ? ` (영상 ${n}개는 전체에 남음)` : ''), 3000);
 }
@@ -2691,10 +2691,27 @@ remoteLoop();
    켜면 casting() 이 참 → TV로 보내기와 같은 자리(playIndex·step·togglePlay·막대)에서 castPlay/castSend 가 여기로 옴.
    허용: 서버 KIDS_CAST_ALLOW 에 든 구글 계정만 (403 이면 안내) */
 const CAST_API = NAS_API;
+// 확인: 로그인(허용 계정) 또는 PIN(2026-12-11 — NAS config/kids-cast-pin.txt, 이 기기 localStorage 에 기억). 둘 다 있으면 둘 다 보냄(서버는 로그인 먼저)
+const SPK_PIN_KEY = 'home-playlist-spkpin';
+let spkPin = localStorage.getItem(SPK_PIN_KEY) || '';
+const spkAuthed = () => loggedIn() || !!spkPin;
+function askSpkPin(why){
+  const v = prompt((why ? why + '\n\n' : '') + '스피커 PIN 을 넣어 주세요 (NAS 에 정해 둔 숫자 — 이 기기에 기억해요)', '');
+  if (v == null || !v.trim()) return false;
+  spkPin = v.trim(); localStorage.setItem(SPK_PIN_KEY, spkPin);
+  return true;
+}
 async function spkFetch(path, body){
-  const r = await fetch(CAST_API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + gToken }, body: JSON.stringify(body) } : { headers: { Authorization: 'Bearer ' + gToken }, cache: 'no-store' });
+  const h = {};
+  if (loggedIn()) h.Authorization = 'Bearer ' + gToken;
+  if (spkPin) h['X-Kids-Pin'] = spkPin;
+  const r = await fetch(CAST_API + path, body ? { method: 'POST', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: h, cache: 'no-store' });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || ('오류 ' + r.status));
+  if (!r.ok) {
+    if (j.badPin && j.error && !j.error.includes('잠시')) { spkPin = ''; localStorage.removeItem(SPK_PIN_KEY); }   // 틀린 PIN 은 잊음 (잠금은 그대로 둠)
+    const e = new Error(j.error || ('오류 ' + r.status)); e.status = r.status; e.pinOk = !!j.pin; e.badPin = !!j.badPin;
+    throw e;
+  }
   return j;
 }
 function spkApply(j){
@@ -2746,10 +2763,16 @@ async function spkScan(force){
     const sc = j.scan, diag = sc ? ` — 진단: 네트워크 ${(sc.ifaces || []).join(', ') || '없음'} · 보낸 질의 ${sc.sent ?? '?'}개 · 받은 응답 ${sc.packets}개${sc.errors && sc.errors.length ? ' · 오류 ' + sc.errors.join(', ') : ''}` : '';
     paintSpkList(spkDevs.length ? '' : '스피커를 못 찾았어요 (NAS 와 같은 와이파이·랜에 있어야 해요)' + diag);
   }
-  catch (e) { paintSpkList(e.message.includes('Failed to fetch') ? 'NAS 서버에 연결하지 못했어요' : e.message); }
+  catch (e) {
+    // PIN 이 틀렸거나, 로그인 안 됨/허용 안 된 계정인데 NAS 에 PIN 이 있으면 → PIN 을 물어 다시
+    if ((e.badPin && !e.message.includes('잠시')) || ((e.status === 401 || e.status === 403) && e.pinOk && !spkPin)) {
+      if (askSpkPin(e.message)) return spkScan(force);
+    }
+    paintSpkList(e.message.includes('Failed to fetch') ? 'NAS 서버에 연결하지 못했어요' : e.message);
+  }
 }
 function openSpk(){
-  if (!loggedIn()) { toast('스피커로 들으려면 먼저 로그인해 주세요'); return; }
+  if (!spkAuthed() && !askSpkPin('스피커로 들으려면 로그인하거나 PIN 이 필요해요')) return;
   $('#spkStop').hidden = !spk; $('#spkVolRow').hidden = !(spk && spkState && typeof spkState.volume === 'number');
   if (!$('#spkVolRow').hidden) paintSpkVol(spkState.volume);
   $('#spkDlg').hidden = false;
@@ -2791,7 +2814,7 @@ $('#spkStop').onclick = spkStop;
 }
 // 스피커 상태: 화면이 보일 때 1.5초마다
 setInterval(async () => {
-  if (!spk || document.hidden || !loggedIn()) return;
+  if (!spk || document.hidden || !spkAuthed()) return;
   try { spkApply(await spkFetch('/kids/cast/state?dev=' + encodeURIComponent(spk.id))); } catch {}
 }, 1500);
 
@@ -2825,7 +2848,7 @@ function openRoutine(){
   vol.innerHTML = ''; opt(vol, '', '스피커 그대로');
   for (let v = 10; v <= 100; v += 10) opt(vol, String(v), v + '%');
   vol.value = rt.spk && rt.spk.volume != null ? String(Math.round(rt.spk.volume * 100)) : '';
-  if (loggedIn()) spkFetch('/kids/cast/devices').then(j => {
+  if (spkAuthed()) spkFetch('/kids/cast/devices').then(j => {
     const keep = where.value;
     for (const d of j.devices || []) if (!(rt.spk && rt.spk.id === d.id)) opt(where, d.id, (d.group ? '🔊🔊 ' : '🔊 ') + d.name);
     where.value = keep;
@@ -2858,11 +2881,11 @@ function openRoutine(){
     if (d.days.length === 7) d.days = [];   // 매일
     routine = d; save(); paintRoutineBtn(); close();
     pushSpkRoutine(true);
-    toast(d.on ? `⏰ 아침 루틴 저장: ${routineText(d)}` + (d.spk ? (loggedIn() ? ' — NAS 가 그 시각에 스피커로 틀어요' : ' — 스피커로 틀려면 로그인하세요') : loggedIn() ? ' — 드라이브로 TV 에 넘어가요' : ' — TV 로 보내려면 로그인하세요') : '아침 루틴을 껐어요', 3500);
+    toast(d.on ? `⏰ 아침 루틴 저장: ${routineText(d)}` + (d.spk ? (spkAuthed() ? ' — NAS 가 그 시각에 스피커로 틀어요' : ' — 스피커로 틀려면 로그인하거나 스피커 PIN 을 넣으세요') : loggedIn() ? ' — 드라이브로 TV 에 넘어가요' : ' — TV 로 보내려면 로그인하세요') + (spkAuthed() ? ' · 다른 기기·계정에도 같은 루틴' : '') : '아침 루틴을 껐어요' + (spkAuthed() ? ' (모든 기기)' : ''), 4000);
   };
   dlg.hidden = false;
 }
-$('#btnRoutine').onclick = openRoutine;
+$('#btnRoutine').onclick = async () => { await Promise.race([pullRoutine(), sleep(1500)]); openRoutine(); };   // 다른 기기에서 바꾼 최신 루틴으로 열기
 // TV 앱: 루틴을 앱에 넘겨 알람을 걸게 함 (v1.5 이하 앱엔 setRoutine 이 없음)
 function pushRoutine(){
   paintRoutineBtn(); pushSpkRoutine();
@@ -2871,28 +2894,53 @@ function pushRoutine(){
   setTimeout(paintAppVer, 600);   // 앱이 알람을 건 뒤(메인 스레드에서) 다음 시각을 다시 읽음
 }
 if (TVAPP) setInterval(paintAppVer, 60000);   // 알람이 울리고 나면 다음 날 시각으로
-// 스피커 루틴(routine.spk): NAS 서버에 루틴 + 그 카테고리 곡 목록(지금 순서)을 맡겨 두면 서버가 그 시각에 스피커로 틀어 줌 (2026-12-10).
-// 루틴은 드라이브로 기기끼리 맞춰지고, 각 기기는 열릴 때·루틴/목록이 바뀔 때 보낸 내용이 달라졌으면 다시 보냄(서버는 이미지를 다시 빌드하면 잊으므로 페이지가 열릴 때마다 한 번)
+// 아침 루틴은 집에 하나(2026-12-11): NAS 서버(kids-cast.js)가 하나를 들고, 로그인(허용 계정)·스피커 PIN 이 있는 페이지는
+// 열 때·화면 복귀·1분마다·루틴 창 열기 전에 받아서 따라감(다르면 서버 것으로 바꿔 저장 → 드라이브로 그 계정 TV 앱에도).
+// 루틴 창 저장·카테고리 이름 변경은 서버 것을 바꿈(mode 'save'), 그 밖엔 설정이 서버와 같을 때 곡 목록만 새로('items' — 스피커 루틴은
+// 그 카테고리 곡 목록을 서버가 들고 그 시각에 틂), 서버에 아직 없으면(다시 빌드해 잊음) 이 기기 것을 처음 값으로('init').
+// 로그인도 PIN 도 없는 기기는 예전처럼 이 기기(드라이브 없음)에서만.
 let spkRtSig = null, spkRtT = 0;
-function spkRoutinePayload(){
-  const rt = routine;
-  if (!rt || !rt.on || !rt.spk) return { on: false };
-  const c = cats.includes(rt.cat) ? rt.cat : '';
-  const list = items.filter(it => !c || it.cat === c).map(it => ({ id: it.id, title: it.title || it.id, start: startOf(it), rate: rateOf(it) }));
-  return { on: true, time: rt.time, days: rt.days || [], cat: c, dev: rt.spk.id, devName: rt.spk.name, volume: rt.spk.volume ?? null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul', items: list };
+const rtSetting = rt => rt ? { on: !!rt.on, time: String(rt.time || '07:30').padStart(5, '0'), days: (rt.days || []).map(Number).sort(), cat: rt.cat || '',
+  spk: rt.spk && rt.spk.id ? { id: rt.spk.id, name: rt.spk.name || '', volume: rt.spk.volume ?? null } : null } : null;
+function spkRoutinePayload(mode){
+  const rt = routine, set = rtSetting(rt);
+  const c = rt && cats.includes(rt.cat) ? rt.cat : '';
+  const list = set && set.on && set.spk ? items.filter(it => !c || it.cat === c).map(it => ({ id: it.id, title: it.title || it.id, start: startOf(it), rate: rateOf(it) })) : [];
+  return { mode, setting: set, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul', items: list };
+}
+// 서버 루틴을 이 기기에 적용 (같으면 아무것도 안 함)
+function adoptRoutine(set){
+  if (!set || JSON.stringify(rtSetting(routine)) === JSON.stringify(set)) return;
+  routine = { on: set.on, time: set.time, days: set.days, cat: set.cat, ...(set.spk ? { spk: { id: set.spk.id, name: set.spk.name, ...(set.spk.volume != null ? { volume: set.spk.volume } : {}) } } : {}) };
+  spkRtSig = null;
+  save(); pushRoutine();
+  if ($('#routineDlg').hidden) toast('⏰ 아침 루틴을 다른 기기에서 정한 대로 맞췄어요: ' + routineText(routine), 3000);
+}
+async function pullRoutine(){
+  if (!spkAuthed()) return;
+  try {
+    const j = await spkFetch('/kids/cast/routine');
+    if (j.setting) adoptRoutine(j.setting);
+    else if (routine) await spkFetch('/kids/cast/routine', spkRoutinePayload('init')).then(r => { if (r.setting) adoptRoutine(r.setting); });
+  } catch {}
 }
 function pushSpkRoutine(now){
   clearTimeout(spkRtT);
   spkRtT = setTimeout(async () => {
-    if (!loggedIn()) return;
-    const body = spkRoutinePayload(), sig = JSON.stringify(body);
-    if (sig === spkRtSig) return;
-    if (spkRtSig === null && !body.on && !now) { spkRtSig = sig; return; }   // 처음 열었는데 스피커 루틴이 없으면 보낼 것 없음 (저장 버튼이면 꺼짐도 보냄)
-    try { await spkFetch('/kids/cast/routine', body); spkRtSig = sig; }
-    catch (e) { if (now) toast('🔊 스피커 루틴을 NAS 에 못 넘겼어요: ' + e.message, 3500); }
+    if (!spkAuthed() || !routine) return;
+    const body = spkRoutinePayload(now ? 'save' : 'items'), sig = JSON.stringify(body);
+    if (!now && sig === spkRtSig) return;
+    try {
+      const j = await spkFetch('/kids/cast/routine', body);
+      spkRtSig = sig;
+      if (!j.ok) { if (j.setting) adoptRoutine(j.setting); else pullRoutine(); }   // 서버 것이 다름 → 서버 것을 따름 / 서버에 없음 → 처음 값으로
+    }
+    catch (e) { if (now) toast('🔊 아침 루틴을 NAS 에 못 넘겼어요: ' + e.message, 3500); }
   }, now ? 0 : 3000);
 }
-setInterval(() => pushSpkRoutine(), 60000);   // 로그인이 늦게 되거나 목록이 바뀐 경우
+setInterval(() => { pullRoutine().then(() => pushSpkRoutine()); }, 60000);   // 다른 기기에서 바꾼 것 받기 + 목록이 바뀌었으면 곡 목록 새로
+setTimeout(pullRoutine, 2500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullRoutine(); });
 // TV 앱이 루틴 알람으로 켜졌을 때 부름: 창 닫고 그 카테고리를 처음부터 재생 (플레이어가 아직이면 잠시 기다림)
 window.kidsTvRoutine = (tries = 0) => {
   if (!ready) { if (tries < 30) setTimeout(() => window.kidsTvRoutine(tries + 1), 1000); return; }
