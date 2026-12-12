@@ -59,6 +59,10 @@
 - **함정(2026-12-10, 해결)**: NAS 에서 스피커 0개(진단 '받은 응답 0개') = **DSM 방화벽**. Bonjour(5353)만 허용하면 응답 5개(자기 질의)뿐 — 스피커는 질의한 임시 포트로 답함 → 방화벽 규칙 '포트 모두 · 소스 서브넷 192.168.22.0/24 · 허용'(거부 규칙보다 위)으로 해결, 8대 자동 발견.
   방화벽을 못 바꿀 때 대체 = NAS `/docker/reelsnap/kids-cast-devices.txt` 수동 목록(id `m:IP:포트`, 지금은 안 씀).
   유튜브 플레이어 안의 '기기로 전송'(크롬 자체 캐스트)은 PC 가 직접 찾는 것이라 이 기능과 무관 — 그게 된다고 NAS 가 찾는 건 아님
+- **함정(2026-12-12)**: 주말 아침 루틴(멀티룸 그룹, 유튜브 5곡)이 한 곡만 나오고 멈춤 = 그룹 문제가 아니라 **NAS yt-dlp 가 낡아(2026.08.19) 키즈 영상 mp3 를 못 만든 것**(일반 영상은 됨, `/health` 는 정상) + 서버가 변환 실패 때 다음 곡으로 안 넘어가던 것. 첫 곡이 나온 건 캐시 덕으로 추정(컨테이너 로그로는 확인 못 함).
+  확인법: `curl https://stepersjmj.synology.me:8443/audio?url=<영상 ID>` 가 6초 만에 500 '오디오 내려받기 실패 (yt-dlp)'. 해결: NAS 의 `yt-dlp` 를 최신 `yt-dlp_linux` 로 바꿔 빌드(mjdownloader NAS_DEPLOYMENT.md).
+  서버 보강(kids-cast.js `playFailed`): 곡 문제(mp3 실패·LOAD_FAILED)는 1초 뒤 다음 곡, 연결 문제는 3초 뒤 같은 곡, 연속 5번(짧은 목록은 한 바퀴)/3번이면 멈춤. `preloadNext` 는 같은 곡을 한 번만 시도.
+  소리 없이 시험: kids-cast.js 를 임시 폴더에 복사 + `config/kids-cast-devices.txt` 에 `127.0.0.1:18009 가짜스피커` + `KIDS_CAST_NO_MDNS=1` 로 가짜 Cast 수신기(TLS 서버, 프레임 함수는 kids-cast.js 의 varint~decodeMsg 재사용)에 붙여 확인
 - 아침 루틴 스피커(2026-12-10): `routine.spk` = {id, name, volume?}(드라이브 동기화되는 routine JSON 에 그대로). 루틴 창 `#rtSpk`(📺 TV 앱 = '' / 스피커 목록은 열 때 `/kids/cast/devices`)·`#rtVol`(''= 그대로, 10~100%).
   스피커면 `pushRoutine` 이 TV 앱엔 {on:false}(TV 안 켬, 흉내 모드 ⏰ 도 안 그림), `pushSpkRoutine()` 이 `POST /kids/cast/routine` {on,time,days,cat,dev,devName,volume,tz,items(그 카테고리 전체 순서)} — 보낸 내용 서명 `spkRtSig`(메모리만 → 페이지 열 때마다 한 번 보냄, 서버 재빌드 대비)가 같으면 안 보냄. 호출: pushRoutine(로드·드라이브 변경)·저장(now — 꺼짐도 보냄)·1분마다.
   **2026-12-11 루틴은 집에 하나**: 서버 `RT={setting,at,rt}` 하나(계정별 아님). 페이지 `rtSetting(routine)` 을 `POST /kids/cast/routine {mode,setting,tz,items}` — mode 'save'(루틴 창 저장·renameCat·deleteCat), 'items'(설정이 서버와 같을 때만 곡 목록), 'init'(서버에 없을 때만).
