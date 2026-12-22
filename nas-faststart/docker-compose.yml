@@ -1,0 +1,19 @@
+# 하이쮸 NAS 영상 자동 변환 — 폴더에 넣은 mp4 를 "빠른 시작"(faststart)으로 바꾼다 (화질 그대로, watch.py 참고)
+# NAS 위치: /volume1/docker/kids-faststart  (원본은 kids 저장소 nas-faststart/)
+# DSM → Container Manager → 프로젝트 → 생성 → 경로 /docker/kids-faststart → 이 파일 사용
+services:
+  kids-faststart:
+    # python3 + ffmpeg 가 같이 들어 있고 카메라용(go2rtc)으로 이미 받아 둔 이미지를 그대로 쓴다
+    image: alexxit/go2rtc:latest
+    container_name: kids-faststart
+    entrypoint: ["python3", "-u", "/app/watch.py"]
+    command: []
+    network_mode: none          # 인터넷·집 네트워크를 쓰지 않는다
+    user: "0:0"                 # 공유 폴더에 쓰려면 필요
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - .:/app:ro
+      - /volume1/web/site/mjimage/kids:/kids
