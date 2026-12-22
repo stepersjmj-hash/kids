@@ -1155,6 +1155,14 @@ function mergeNames(local, remote, base){
   const R = new Set(remote), B = new Set(base || []), L = new Set(local);
   return [...local.filter(x => !(B.has(x) && !R.has(x))), ...remote.filter(x => !L.has(x) && !B.has(x))];
 }
+// 드라이브와 맞춘 목록을 NAS 서버에도 보내 둔다 → 네스트허브(?hub=1)가 읽어 감. 페이지를 열 때 한 번 + 목록이 바뀔 때
+let hubSent = 0;
+async function pushHubList(at, list, cs, col){
+  if (!at || at === hubSent || !list.length) return;
+  hubSent = at;
+  try { await spkFetch('/kids/cast/hublist', { at, items: list, cats: cs, colors: col }); }
+  catch (e) { if (!e.status || e.status >= 500) hubSent = 0; }   // NAS 가 꺼져 있으면 다음 동기화 때 다시. 허용 안 된 계정·예전 서버면 그만
+}
 async function driveSync(){
   if (!loggedIn()) return;
   if (driveBusy) { scheduleDriveSync(); return; }
@@ -1194,6 +1202,7 @@ async function driveSync(){
         if (tvOpen()) tvRender();
       }
       localStorage.setItem(BASE_KEY, JSON.stringify({ updatedAt, items: next || local, cats: nextCats || localCats, colors: nextCol || localCol, routine: nextRt }));
+      pushHubList(updatedAt, next || local, nextCats || localCats, nextCol || localCol);
       setSyncStatus('on', `☁ ${accountText() ? accountText() + ' · ' : ''}동기화 켜짐 · ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 확인`);
     } catch (e) {
       console.error(e);

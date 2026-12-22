@@ -29,7 +29,7 @@
 - **새 영상 자동 변환**: `nas-faststart/`(compose + `watch.py`) = NAS 컨테이너 `kids-faststart`(프로젝트 `/volume1/docker/kids-faststart`, go2rtc 이미지의 python3·ffmpeg 를 빌려 씀, 네트워크 없음, `kids` 영상 폴더만 쓰기).
   60초마다 훑고, 90초 동안 안 바뀐 온전한 mp4·m4v 만 바꾼다. 화면·소리 해시가 같을 때만 교체하고 백업은 안 남긴다. `watch.py` 를 고치면 NAS 폴더에 복사 후 컨테이너 재시작.
   PC 에서 시험: `KIDS_DIR=<폴더> EVERY=2 QUIET=6 FFMPEG=<ffmpeg> python nas-faststart/watch.py`. chmod 는 시놀로지 ACL 을 지우므로 쓰지 않는다.
-- 목록은 HA 에 넣어 둔 사본이라 드라이브와 자동으로 맞춰지지 않는다. 이 규약을 바꾸면 google_ha 의 카드(`_webTurn`)도 같이 고친다.
+- 목록 자동 갱신(2026-12-22): `driveSync` 가 끝날 때마다 `pushHubList` 가 Reelsnap `POST /kids/cast/hublist` 로 보낸다(로그인 필요, 페이지를 열 때 한 번 + 목록이 바뀔 때). 카드가 `GET`(X-Kids-Key)으로 읽어 postMessage 로 이 화면에 준다. 이 규약을 바꾸면 google_ha 의 카드(`_webTurn`·`_webList`)도 같이 고친다.
 
 ## 배포
 - 저장소: https://github.com/stepersjmj-hash/kids (공개)
