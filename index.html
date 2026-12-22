@@ -205,6 +205,11 @@
   /* 홈 오른쪽 위 로그인 칩 (골라 보기 로그인 칩과 같은 것, 2026-12-09) — 로고 오른쪽, 이름이 길면 말줄임 */
   #appLogin { display:none; }
   body.hub #appLogin { display:none !important; }
+  /* 네스트허브(2026-12-22): iframe 안에서 둥근 모서리로 잘라낸 영상은 소리만 나고 그림이 안 보인다 → 둥글게·잘라내기 없이, 덮개는 투명 대신 아예 숨김 */
+  body.hub #frame, body.hub #player-wrap { border-radius:0 !important; overflow:visible; }
+  body.hub #player-wrap { --crop:0px; }
+  body.hub #cover { transition:none; }
+  body.hub #cover.hidden { display:none; }
   body.app #appLogin:not([hidden]) { display:flex; position:absolute; right:calc(24 * var(--u)); top:calc(14 * var(--u)); z-index:3; height:calc(34 * var(--u)); max-width:calc(112 * var(--u)); padding:0 calc(10 * var(--u)) 0 calc(6 * var(--u)); gap:calc(6 * var(--u)); align-items:center; border-radius:999px; background:#fff; border:calc(1 * var(--u)) solid var(--line); color:var(--text); box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb; }
   body.app #appLogin span { font:400 calc(13 * var(--u)) / calc(20 * var(--u)) var(--jua); padding-top:calc(2 * var(--u)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   body.app #appLogin img, body.app #appLogin > svg { width:calc(24 * var(--u)); height:calc(24 * var(--u)); border-radius:50%; object-fit:cover; flex:none; }
@@ -1874,7 +1879,7 @@ function playIndex(i, viaOrder){
   if (!viaOrder) { if (items[i].bad) { items[i].bad = false; } rebuildOrder(); }
   render();
   if (!ready) return;
-  showCover(items[i].title || items[i].id);
+  showCover((items[i].title || items[i].id) + (HUB ? ' — 불러오는 중…' : ''));   // 허브는 NAS 영상 시작까지 10초쯤 걸림
   tickProgress();
   if (isNas(items[i])) { playNas(items[i]); return; }                               // NAS 파일은 <video> 로
   if (nasOn) nasStop();
