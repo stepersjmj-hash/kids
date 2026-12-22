@@ -204,6 +204,7 @@
   #pickBtn, #tvClose { display:none; }
   /* 홈 오른쪽 위 로그인 칩 (골라 보기 로그인 칩과 같은 것, 2026-12-09) — 로고 오른쪽, 이름이 길면 말줄임 */
   #appLogin { display:none; }
+  body.hub #appLogin { display:none !important; }
   body.app #appLogin:not([hidden]) { display:flex; position:absolute; right:calc(24 * var(--u)); top:calc(14 * var(--u)); z-index:3; height:calc(34 * var(--u)); max-width:calc(112 * var(--u)); padding:0 calc(10 * var(--u)) 0 calc(6 * var(--u)); gap:calc(6 * var(--u)); align-items:center; border-radius:999px; background:#fff; border:calc(1 * var(--u)) solid var(--line); color:var(--text); box-shadow:inset 0 calc(-3 * var(--u)) 0 #ead9bb; }
   body.app #appLogin span { font:400 calc(13 * var(--u)) / calc(20 * var(--u)) var(--jua); padding-top:calc(2 * var(--u)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   body.app #appLogin img, body.app #appLogin > svg { width:calc(24 * var(--u)); height:calc(24 * var(--u)); border-radius:50%; object-fit:cover; flex:none; }
@@ -782,14 +783,16 @@
 /* ---------- 설정 ---------- */
 // TV 앱(android-tv/) 안에서 열렸는지 — 앱이 addJavascriptInterface 로 KidsTV 를 넣어 준다
 // ?app=1 : PC 브라우저에서 TV 앱 화면을 흉내 내기 (가짜 KidsTV — 로그인은 안내만, 키보드 방향키·Enter·Esc = 리모컨)
-if (typeof window.KidsTV === 'undefined' && new URLSearchParams(location.search).get('app') === '1') {
+// ?hub=1 : 네스트허브의 HA 제어센터(google_ha 저장소) 2번째 판에 iframe 으로 들어간 화면. 앱(터치) 화면을 쓰되 자동 재생·로그인 없음, 목록은 부모가 postMessage 로 준다
+const HUB = new URLSearchParams(location.search).get('hub') === '1';
+if (typeof window.KidsTV === 'undefined' && (HUB || new URLSearchParams(location.search).get('app') === '1')) {
   window.KidsTV = { login(){ toast('로그인은 TV 앱에서만 됩니다 (여기선 흉내 모드)', 2500); }, logout(){}, reload(){ location.reload(); }, setRoutine(j){ console.log('[흉내] 아침 루틴 알람', j); } };
   document.documentElement.classList.add('sim');   // PC 창 안에 TV 와 같은 16:9 상자를 만들어 그 안에 그림 (body.sim 은 아래에서)
 }
 const TVAPP = typeof window.KidsTV !== 'undefined';
 const SIM = document.documentElement.classList.contains('sim');   // ?app=1 흉내 모드 (설정의 tv 값을 저장하지 않아 PC 화면을 오염시키지 않음)
 // v3: 앱 모드 + 터치 기기(아이패드 ?app=1) → body.touch. iPadOS 사파리는 데스크톱 UA 라 maxTouchPoints 로 판정
-const TOUCHAPP = TVAPP && (matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1);
+const TOUCHAPP = TVAPP && (HUB || matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1);
 const touchUI = () => TOUCHAPP;
 // TV 앱 버전(v1.7+ 가 KidsTV.version 제공) · GitHub 최신 릴리스 · 로그인 상태
 const appVer = TVAPP && window.KidsTV && typeof KidsTV.version === 'function' ? String(KidsTV.version()) : '';
@@ -1822,7 +1825,7 @@ $('#btnNas').onclick = importNas;
 // 플레이어는 A/B 두 개. `player` = 보이는 쪽(활성), `spare` = 숨긴 쪽(대기).
 // 대기 플레이어에 다음 영상을 음소거로 미리 '재생'해 앞 광고를 소진시킨 뒤 0초에 멈춰 두고, 활성 영상이 끝나면 둘을 맞바꿔
 // 바로 이어 재생한다 (PRELOAD). 앱(TVAPP)에선 기본 켜짐, ?preload=1|0 으로 강제 — PC 는 보통 프리미엄 쿠키로 광고가 없어 불필요
-const PRELOAD = (p => p === null ? TVAPP : p === '1')(new URLSearchParams(location.search).get('preload'));
+const PRELOAD = (p => p === null ? TVAPP && !HUB : p === '1')(new URLSearchParams(location.search).get('preload'));
 const PLAYER_VARS = { autoplay:1, controls:0, rel:0, modestbranding:1, iv_load_policy:3, fs:0, playsinline:1, disablekb:1, cc_load_policy:0 };
 let playerA = null, spare = null, spareReady = false;
 let spareId = null;            // 대기 플레이어에 불러 둔 영상 id
@@ -2512,7 +2515,7 @@ window.kidsTvBack = () => { if (confirmOpen()) { confirmCancel(); return true; }
 // 앱에서는 켜자마자 재생
 function maybeAutoStart(){
   const vis = view().filter(i => !items[i].bad);   // 고른 카테고리 안에서
-  if (!TVAPP || !ready || idx >= 0 || !vis.length) return;
+  if (!TVAPP || HUB || !ready || idx >= 0 || !vis.length) return;   // 허브는 누를 때만 재생
   const i = vis.find(i => items[i].id === settings.last);   // 마지막으로 보던 영상부터
   i !== undefined ? playIndex(i) : step(1);
 }
@@ -2957,7 +2960,7 @@ window.kidsTvRoutine = (tries = 0) => {
 /* ---------- TV 앱 버전·새 버전 확인 (2026-12-09) ---------- */
 function paintAppVer(){
   if (!TVAPP) return;
-  const ver = SIM ? '흉내 모드' : appVer ? `앱 v${appVer}` + (appLatest && verNewer(appLatest, appVer) ? ` · 새 버전 v${appLatest}` : '') : '앱 v1.6 이하';
+  const ver = HUB ? '' : SIM ? '흉내 모드' : appVer ? `앱 v${appVer}` + (appLatest && verNewer(appLatest, appVer) ? ` · 새 버전 v${appLatest}` : '') : '앱 v1.6 이하';
   // 아침 루틴 알람이 걸려 있으면 버전 오른쪽에 ⏰ + 다음 울릴 시각 (앱 v1.6+ 가 실제로 건 알람 = KidsTV.routineNext, 흉내 모드는 설정값) — 2026-12-09
   let at = 0;
   try { at = SIM ? (routine && routine.on && !routine.spk ? routineNextLocal(routine) : 0) : (typeof KidsTV.routineNext === 'function' ? +KidsTV.routineNext() : 0); } catch {}
@@ -3009,8 +3012,29 @@ if (TVAPP) document.body.classList.add('app');
 if (TOUCHAPP) { document.body.classList.add('touch'); document.documentElement.classList.add('touch'); }
 if (TVAPP) setTimeout(barMark, 0);
 rebuildOrder(); render();
-initGoogle();
-if (hadToken) driveSync();
+if (!HUB) { initGoogle(); if (hadToken) driveSync(); }
+if (HUB) {
+  document.body.classList.add('hub');
+  // 부모(제어센터 카드) ↔ 이 화면: ready → {hz:'list', items, cats, colors} / {hz:'pause'} , 재생 상태 {hz:'state', playing}
+  const tell = m => { if (window.parent !== window) window.parent.postMessage(m, '*'); };
+  const playingNow = () => { try { return ready && idx >= 0 && ctl().getPlayerState() === 1; } catch { return false; } };
+  addEventListener('message', e => {
+    if (e.source !== window.parent || window.parent === window || !e.data) return;
+    if (e.data.hz === 'pause') { if (playingNow()) ctl().pauseVideo(); return; }
+    if (e.data.hz !== 'list' || !Array.isArray(e.data.items)) return;
+    const next = e.data.items.filter(x => x && typeof x.id === 'string' && (/^[\w-]{11}$/.test(x.id) || x.id.startsWith('nas:')))
+      .map(x => ({ id: x.id, title: String(x.title || ''), ...(x.start > 0 ? { start: +x.start } : {}), ...rateField(x), ...(x.cat ? { cat: String(x.cat) } : {}) }));
+    const nc = (Array.isArray(e.data.cats) ? e.data.cats : []).map(String), col = e.data.colors && typeof e.data.colors === 'object' ? e.data.colors : {};
+    if (stateSig(next, nc, col, null) === stateSig(items, cats, catCol, null)) return;   // 그대로면 보던 것을 건드리지 않음
+    const cur = items[idx]?.id;
+    items = next; cats = nc; catCol = { ...col }; normalizeCats();
+    idx = cur ? items.findIndex(x => x.id === cur) : -1;
+    save(); rebuildOrder(); render();
+  });
+  let was = null;
+  setInterval(() => { const p = playingNow(); if (p !== was) { was = p; tell({ hz: 'state', playing: p }); } }, 500);
+  tell({ hz: 'ready' });
+}
 const addParam = new URLSearchParams(location.search).get('add');
 if (addParam) handleAddParam(addParam);
 const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);

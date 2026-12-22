@@ -20,6 +20,11 @@
 - `playlist.json` — `?list=` 로 불러오는 공유 목록 (`[{id,title,start?}]`)
 - `README.md` — 사용자용 사용법
 
+## 허브 화면 (?hub=1, 2026-12-22)
+- `google_ha` 저장소의 제어센터(네스트허브 2번째 판)가 이 페이지를 iframe 으로 띄운다. 앱(터치) 화면을 쓰고 자동 재생·로그인·미리 불러오기는 끈다(`HUB`).
+- 부모와 postMessage: 이쪽이 `{hz:'ready'}` → 부모가 `{hz:'list', items, cats, colors}`·`{hz:'pause'}`, 이쪽이 `{hz:'state', playing}`. 부모가 아닌 창의 메시지는 무시.
+- 목록은 HA 에 넣어 둔 사본이라 드라이브와 자동으로 맞춰지지 않는다. 이 규약을 바꾸면 google_ha 의 카드(`_webTurn`)도 같이 고친다.
+
 ## 배포
 - 저장소: https://github.com/stepersjmj-hash/kids (공개)
 - 주소: https://stepersjmj-hash.github.io/kids/

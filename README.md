@@ -6,6 +6,11 @@
 - 접속: https://stepersjmj-hash.github.io/kids/
 - TV 모드로 바로 열기: https://stepersjmj-hash.github.io/kids/?tv=1
 
+## 네스트허브에서 보기
+
+집 네스트허브의 제어센터 화면을 옆으로 한 번 넘기면 하이쮸 플레이어가 나옵니다. **골라 보기**에서 영상을 누르면 재생되고, 다른 화면으로 넘기면 멈춥니다.
+허브의 목록은 따로 넣어 둔 사본이라 여기서 목록을 바꿔도 바로 반영되지 않습니다.
+
 ## 아이패드에서 TV 앱처럼 보기
 
 아이패드 사파리에서 `https://stepersjmj-hash.github.io/kids/?app=1` 을 열면 TV 앱과 같은 화면이 손가락으로 조작되게 나옵니다(홈 화면에 추가해 두면 편함).
