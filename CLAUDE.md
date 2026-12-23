@@ -256,6 +256,9 @@
 - 자막: `cc_load_policy:0` 만으로는 자동 생성 자막이 켜짐 → PLAYING 때마다 `unloadModule('captions')`(`captionsOff`). 영상에 박힌 자막은 못 지움
 - 광고 음소거: 앞 광고는 덮개 아래에서 소리만 남 → loadVideoById 직전 mute(`adMute`), 본영상 PLAYING 때 unMute(`adUnmute`).
   IFrame API 엔 광고 상태가 없어 중간 광고는 못 막음. **광고는 onStateChange 를 내지 않음** → PLAYING = 본영상 시작 (아래 미리 받기도 이 가정)
+- 앞 광고 안내(2026-12-24): "크롬캐스트에서 유튜브 영상이 너무 오래 걸린다" = 덮개 아래에서 도는 앞 광고(흉내 화면 측정: 첫 영상 30초, 직접 고른 영상은 광고 2개로 57초 넘게 — controls:0 이라 건너뛰기도 못 함. 페이지·플레이어 준비는 3초 안).
+  광고 중엔 활성 플레이어가 `getPlayerState() === -1` 인 채 `getCurrentTime()` 만 흐름(본영상이 시작되면 0 으로 돌아감) → `paintAd()`(tickProgress 가 부름, `adSince`)가 덮개에 '제목 + 광고 중 · N초 (끝나면 바로 시작해요)', 진행 막대는 0. playIndex·PLAYING 때 `adSince = 0`.
+  광고는 그때그때 달라 시험 때 안 붙을 수 있음 → 콘솔에서 `mainStarted=false; showCover(제목); player.getPlayerState=()=>-1; player.getCurrentTime=()=>12` 로 흉내. 맥에서는 launch.json 의 `kids-mac`(python3)
 - 다음 영상 미리 받기(`PRELOAD`, 앱에선 기본 켜짐·`?preload=1|0`): 플레이어 A/B 두 개를 #player-wrap 에 겹쳐 두고 `player`(활성)/`spare`(대기).
   활성이 PLAYING 되면 `preloadNext()` 가 `peekNext()` 영상을 대기 쪽에 음소거로 loadVideoById → 광고 소진 → PLAYING 오면 pause+seekTo(0) (`spareState` idle→loading→ready).
   `playIndex` 에서 대상 id 가 `spareId` 와 같으면 `swapToSpare()` 로 교대(ready 면 unMute+play, loading 이면 음소거 유지하고 PLAYING 때 해제), 다르면 기존대로 활성에 load.

@@ -63,6 +63,7 @@
   #player-wrap.nas .yt { visibility:hidden; pointer-events:none; }
   /* 끝화면/추천 가리기용 덮개: 재생 중엔 투명, 전환 중엔 불투명 */
   #cover { position:absolute; inset:0; background:var(--video); display:flex; align-items:center; justify-content:center; color:#aab3c4; font:400 20px/1.4 var(--jua); padding:0 24px; text-align:center; transition:opacity .25s; pointer-events:none; overflow:hidden; }
+  #cover span { white-space:pre-line; }
   #cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
   #cover.paused img { display:block; }
   #cover.paused span { position:relative; background:rgba(43,33,24,.7); color:#fff; padding:8px 16px; border-radius:999px; font-size:16px; }
@@ -1678,6 +1679,7 @@ function tickProgress(){
   let cur = 0, dur = 0;
   if (casting()) { const t = castTimes(); cur = t.cur; dur = t.dur; }
   else if (ready && idx >= 0) { try { cur = ctl().getCurrentTime() || 0; dur = ctl().getDuration() || 0; } catch {} }
+  if (paintAd()) cur = 0;   // 앞 광고 중엔 광고의 시간이 나오므로 막대는 0 에 둠
   const pct = dur ? Math.min(100, cur / dur * 100) : 0;
   $('#prog .fill').style.width = pct + '%'; $('#prog .knob').style.left = pct + '%';
   $('#tCur').textContent = fmt(cur); $('#tDur').textContent = fmt(dur);
@@ -1860,7 +1862,7 @@ function onPlayerState(e){
   setPlayIcon(e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING);
   if (e.data === YT.PlayerState.PAUSED && idx >= 0 && items[idx]) showCover('일시정지', items[idx].id);   // 유튜브 일시정지 화면(제목·추천) 가리기
   if (e.data === YT.PlayerState.ENDED) { showCover('다음 영상…'); setTimeout(()=>step(1), 150); }
-  if (e.data === YT.PlayerState.PLAYING) { errRetryId = null; hideCover(); captionsOff(); adUnmute(); applyRate(); if (!mainStarted) { mainStarted = true; preloadNext(); } }
+  if (e.data === YT.PlayerState.PLAYING) { errRetryId = null; adSince = 0; hideCover(); captionsOff(); adUnmute(); applyRate(); if (!mainStarted) { mainStarted = true; preloadNext(); } }
 }
 function onPlayerError(e){
   // 100: 없음/비공개, 101/150: 임베드 금지, 2: 잘못된 ID
@@ -1882,7 +1884,7 @@ let errRetryId = null;   // 오류 뒤 한 번 다시 시도한 영상 (재생�
 function playIndex(i, viaOrder){
   if (i<0 || i>=items.length) return;
   if (casting()) { castPlay(i); return; }          // TV로 보내는 중이면 TV 에서 재생
-  idx = i; errRetryId = null;
+  idx = i; errRetryId = null; adSince = 0;
   if (settings.last !== items[i].id) { settings.last = items[i].id; saveSettings(); }  // 새로 고쳐도 이어 보기
   mainStarted = false;
   if (!viaOrder) { if (items[i].bad) { items[i].bad = false; } rebuildOrder(); }
@@ -1945,6 +1947,20 @@ function captionsOff(){
 // 영상 시작 전 광고는 덮개(#cover) 아래에서 소리만 나온다 → 새 영상을 불러올 때 음소거하고
 // 본영상이 PLAYING 이 되면 다시 켠다 (본영상 중간 광고는 감지할 방법이 없어 대상 아님)
 let adMuted = false;
+// 앞 광고 안내 (2026-12-24): 광고는 상태가 -1(시작 전)인 채로 getCurrentTime 만 흐른다 → 덮개에 '광고 중 · N초'.
+// 덮개 아래에서 광고가 30초~1분 도는 동안 제목만 떠 있어 멈춘 것처럼 보이던 문제. tickProgress(0.5초)가 부름
+let adSince = 0;         // 이 영상의 앞 광고를 처음 본 시각(ms), 0 = 광고 아님
+function paintAd(){
+  let ad = false;
+  if (!casting() && ready && idx >= 0 && items[idx] && !nasOn && !mainStarted) {
+    try { ad = player.getPlayerState() === -1 && player.getCurrentTime() > 0.3; } catch {}
+  }
+  if (!ad) return adSince > 0;   // 광고 사이 잠깐 끊겨도 안내는 그대로 (본영상 PLAYING·다른 영상 고르면 adSince 를 비움)
+  if (!adSince) adSince = Date.now();
+  const sec = Math.max(1, Math.round((Date.now() - adSince) / 1000));
+  $('#cover span').textContent = (items[idx].title || items[idx].id) + '\n광고 중 · ' + sec + '초 (끝나면 바로 시작해요)';
+  return true;
+}
 function adMute(){ try { if (!player.isMuted()) { player.mute(); adMuted = true; } } catch {} }
 function adUnmute(){ if (adMuted) { try { player.unMute(); } catch {} adMuted = false; } }
 function showCover(t, img){
