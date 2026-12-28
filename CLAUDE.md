@@ -36,8 +36,9 @@
 - 서버(mjdownloader `server.js`): `/kids/list`·`/kids/token` 은 `handleCast.auth`, 영상은 `/kids/media?path=…&t=<토큰>`(Range). 토큰 = `만료시각.HMAC`(12시간), 키는 서버에만(`KIDS_MEDIA_SECRET`, 없으면 켤 때마다 새로). **페이지 소스에 키를 넣지 않는다.** `/kids/thumb` 은 열어 둠(google_ha 음악 표지가 `<img>` 로 바로 씀 — 목록이 잠겨 파일 이름을 알아야 함).
 - 페이지: `nasTok`(localStorage `home-playlist-nastok`) · `nasToken(force, ask)`(3시간 넘게 남았으면 그대로) · `nasUrl` 이 토큰을 붙임. `playNas` 는 토큰이 있으면 그 자리에서 바로 재생, 없으면 받고 나서. video error 는 토큰을 새로 받아 한 번 다시(`nasRetryId`, 서버 재시작·만료 대비) 그다음에 bad. 못 받으면 덮개 'NAS 영상은 로그인이나 PIN 이 필요해요'(bad 안 찍음). PIN 은 PC·폰에서 세션에 한 번만 물어봄(`nasAsked`), TV·허브는 안 물어봄.
 - 허브(`?hub=1`): 로그인이 없으므로 카드가 `GET /kids/cast/hublist`(X-Kids-Key) 응답의 `media` 를 `{hz:'list', …, media}` 로 넘김 → `setNasTok`. HA 에 넣어 둔 사본 목록으로 떨어지면 토큰이 없어 NAS 영상은 안 나옴.
-- **폴더를 web 밖으로 옮김(2026-12-28)**: NAS `web/site/mjimage` 아래에 있던 kids 폴더 → **`docker/kids/kids-media`**. 새 영상은 이제 여기에 넣는다. 먼저 kids 폴더에 `http` 그룹 읽기 거부를 넣어 봤지만 Web Station 이 그대로 내보내서 되돌리고 옮겼다. 예전 공개 주소 두 개는 404. 옮기는 법: reelsnap·kids-faststart 정지 → DSM `SYNO.FileStation.CopyMove`(remove_src, 같은 볼륨이라 바로 끝남)·`Rename` → compose 세 개(mjdownloader, `nas-faststart/`, google_ha 의 homeassistant·music-assistant)의 볼륨 경로를 고쳐 NAS 에 올리고 `build_stream`(HA 는 1분쯤 끊기고 허브 캐스트가 꺼져 다시 띄움). `MJ_data`(앱 자동 업데이트)·mjimage 사이트는 web 에 그대로. 같은 날 사용자 요청으로 `docker/kids/` 아래에 `kids-media`·`kids-faststart` 를 모음 — DSM 프로젝트는 폴더를 옮기면 경로가 어긋나 `get` 이 2105 오류를 내므로 `SYNO.Docker.Project` `delete` 후 `create`(name, share_path `/docker/kids/kids-faststart`, content)로 다시 등록했다(프로젝트 ID 가 바뀜).
+- **폴더를 web 밖으로 옮김(2026-12-28)**: NAS `web/site/mjimage` 아래에 있던 kids 폴더 → **`docker/kids/kids-media`**. 새 영상은 이제 여기에 넣는다. 먼저 kids 폴더에 `http` 그룹 읽기 거부를 넣어 봤지만 Web Station 이 그대로 내보내서 되돌리고 옮겼다. 예전 공개 주소 두 개는 404. 옮기는 법: reelsnap·kids-faststart 정지 → DSM `SYNO.FileStation.CopyMove`(remove_src, 같은 볼륨이라 바로 끝남)·`Rename` → compose 세 개(mjdownloader, `nas-faststart/`, google_ha 의 homeassistant·music-assistant)의 볼륨 경로를 고쳐 NAS 에 올리고 `build_stream`(HA 는 1분쯤 끊기고 허브 캐스트가 꺼져 다시 띄움). `MJ_data`(앱 자동 업데이트)·mjimage 사이트는 web 에 그대로. 같은 날 사용자 요청으로 `docker/kids/` 아래에 `kids-media`·`kids-faststart` 를 모음 — DSM 프로젝트는 폴더를 옮기면 경로가 어긋나 `get` 이 2105 오류를 내므로 `SYNO.Docker.Project` `delete` 후 `create`(name, share_path `/docker/kids/kids-faststart`, content)로 다시 등록했다(프로젝트 ID 가 바뀜). 이어서 같은 web 폴더에 있던 `EnglishEgg`·`test`·`표지`(코드에서 쓰는 곳 없음)도 `docker/kids/` 로 옮김 — web 에는 mjimage 사이트 파일과 `img`·`MJ_data` 만 남음.
 - 로컬 시험 함정: 로컬 서버는 썸네일 캐시가 없어 목록 937개를 그리면 ffmpeg 가 밀려 같은 호스트의 영상 요청이 한참 대기함(크롬 호스트당 6연결) → 목록을 몇 개로 줄여 시험.
+- **계정·PIN 은 keys 저장소에서 관리(2026-12-28)**: 허용 메일 목록 = keys `access/kids-allow.txt`(평문) → `mjkey sync kids-allow`, PIN = `KIDS_PIN` → `mjkey sync kids-pin`, 허브 키 = `KIDS_HUB_KEY` → `mjkey sync kids-hub-key`. NAS `config/` 의 세 파일은 그 결과물이라 직접 고치지 않는다(다음 sync 때 덮어써짐). 서버 코드는 그대로 — 파일을 5초마다 다시 읽어 빌드 불필요. 영상 보기와 스피커 조종 권한은 나누지 않음(가족만 씀).
 
 ## 배포
 - 저장소: https://github.com/stepersjmj-hash/kids (공개)
@@ -174,7 +175,8 @@
 - Chromecast 리모컨엔 **메뉴 키 없음** → 로그인 화면 새 코드는 가운데 버튼
 - 페이지 최신화: 앱이 `?_v=시각` 붙여 로드, 10분 넘게 백그라운드였다 돌아오면 재로드, `KidsTV.reload()`(🔄). `settings.last` 로 보던 영상부터 이어 재생
 - TV용 OAuth 클라이언트(유형 "TV 및 제한된 입력 기기")의 ID/secret 은 `android-tv/local.properties`
-  (`tv.clientId`, `tv.clientSecret`) — git 제외. 공개 저장소에 절대 커밋하지 말 것
+  (`tv.clientId`, `tv.clientSecret`) — git 제외. 공개 저장소에 절대 커밋하지 말 것.
+  원본은 keys 저장소(`KIDS_TV_CLIENT_ID`·`KIDS_TV_CLIENT_SECRET`, 2026-12-28): 다른 PC 에서는 `sdk.dir` 줄만 적은 local.properties 를 두고 `mjkey sync kids-tv-build`(터미널에서 직접)로 채운다
 - 프로덕션 게시 전(테스트 모드)에 받은 refresh token 은 7일 만료가 붙어 있음 → 게시 후 TV 에서 다시 로그인해 새 토큰을 받아야 만료 없음
 
 ### 빌드·설치
