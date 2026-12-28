@@ -26,7 +26,7 @@
 - 허브에서 소리만 나고 그림이 안 보인다는 보고(2026-12-22) → `body.hub` 에서 둥근 모서리·잘라내기(`--crop`)·투명 덮개를 뺐다. 시험 화면에서 유튜브만/둥근 틀만/iframe 안은 보였고, iframe 안 + 둥근 틀은 보였다는 답이 없었다(정확히 셋 중 무엇 때문인지는 모름). 고친 뒤 허브에서 유튜브·NAS 둘 다 그림이 나온다고 사용자가 확인(2026-12-22) — 허브 화면에 이 셋을 되살리지 않는다.
 - NAS 영상이 느리게 시작하던 원인(2026-12-22): 파일 대부분이 조각난 mp4(`moof` 24~40개, 전체 목차 없음)라 크롬이 재생 전에 파일 곳곳을 14~22번 나눠 읽는다. 허브는 한 번에 0.5초쯤 걸려 7~12초(작은방은 20초 넘게).
   → 빠른 시작(`-c copy -movflags +faststart`)으로 바꾸니 허브에서 0.6~1.9초. 기존 344개는 2026-12-22 에 바꿨고 그때 원본은 NAS `\\192.168.22.26\Backup\kids_video_원본`(지워도 됨). 시작 전에는 덮개에 "불러오는 중…".
-- **새 영상 자동 변환**: `nas-faststart/`(compose + `watch.py`) = NAS 컨테이너 `kids-faststart`(프로젝트 `/volume1/docker/kids-faststart`, go2rtc 이미지의 python3·ffmpeg 를 빌려 씀, 네트워크 없음, `kids` 영상 폴더만 쓰기).
+- **새 영상 자동 변환**: `nas-faststart/`(compose + `watch.py`) = NAS 컨테이너 `kids-faststart`(프로젝트 `/volume1/docker/kids/kids-faststart`, go2rtc 이미지의 python3·ffmpeg 를 빌려 씀, 네트워크 없음, `kids` 영상 폴더만 쓰기).
   60초마다 훑고, 90초 동안 안 바뀐 온전한 mp4·m4v 만 바꾼다. 화면·소리 해시가 같을 때만 교체하고 백업은 안 남긴다. `watch.py` 를 고치면 NAS 폴더에 복사 후 컨테이너 재시작.
   PC 에서 시험: `KIDS_DIR=<폴더> EVERY=2 QUIET=6 FFMPEG=<ffmpeg> python nas-faststart/watch.py`. chmod 는 시놀로지 ACL 을 지우므로 쓰지 않는다.
 - 목록 자동 갱신(2026-12-22): `driveSync` 가 끝날 때마다 `pushHubList` 가 Reelsnap `POST /kids/cast/hublist` 로 보낸다(로그인 필요, 페이지를 열 때 한 번 + 목록이 바뀔 때). 카드가 `GET`(X-Kids-Key)으로 읽어 postMessage 로 이 화면에 준다. 이 규약을 바꾸면 google_ha 의 카드(`_webTurn`·`_webList`)도 같이 고친다.
@@ -36,7 +36,7 @@
 - 서버(mjdownloader `server.js`): `/kids/list`·`/kids/token` 은 `handleCast.auth`, 영상은 `/kids/media?path=…&t=<토큰>`(Range). 토큰 = `만료시각.HMAC`(12시간), 키는 서버에만(`KIDS_MEDIA_SECRET`, 없으면 켤 때마다 새로). **페이지 소스에 키를 넣지 않는다.** `/kids/thumb` 은 열어 둠(google_ha 음악 표지가 `<img>` 로 바로 씀 — 목록이 잠겨 파일 이름을 알아야 함).
 - 페이지: `nasTok`(localStorage `home-playlist-nastok`) · `nasToken(force, ask)`(3시간 넘게 남았으면 그대로) · `nasUrl` 이 토큰을 붙임. `playNas` 는 토큰이 있으면 그 자리에서 바로 재생, 없으면 받고 나서. video error 는 토큰을 새로 받아 한 번 다시(`nasRetryId`, 서버 재시작·만료 대비) 그다음에 bad. 못 받으면 덮개 'NAS 영상은 로그인이나 PIN 이 필요해요'(bad 안 찍음). PIN 은 PC·폰에서 세션에 한 번만 물어봄(`nasAsked`), TV·허브는 안 물어봄.
 - 허브(`?hub=1`): 로그인이 없으므로 카드가 `GET /kids/cast/hublist`(X-Kids-Key) 응답의 `media` 를 `{hz:'list', …, media}` 로 넘김 → `setNasTok`. HA 에 넣어 둔 사본 목록으로 떨어지면 토큰이 없어 NAS 영상은 안 나옴.
-- Web Station 쪽: kids 폴더는 그대로 두고(컨테이너 4개가 직접 읽음: reelsnap·kids-faststart·homeassistant·music-assistant) 웹 경로만 막는다 — `…/site/mjimage/kids/` 와 `:28443/mjimage/kids/` **둘 다**. `MJ_data`(Mview·Mzip 등 자동 업데이트)는 공개로 둬야 함.
+- **폴더를 web 밖으로 옮김(2026-12-28)**: NAS `web/site/mjimage` 아래에 있던 kids 폴더 → **`docker/kids/kids-media`**. 새 영상은 이제 여기에 넣는다. 먼저 kids 폴더에 `http` 그룹 읽기 거부를 넣어 봤지만 Web Station 이 그대로 내보내서 되돌리고 옮겼다. 예전 공개 주소 두 개는 404. 옮기는 법: reelsnap·kids-faststart 정지 → DSM `SYNO.FileStation.CopyMove`(remove_src, 같은 볼륨이라 바로 끝남)·`Rename` → compose 세 개(mjdownloader, `nas-faststart/`, google_ha 의 homeassistant·music-assistant)의 볼륨 경로를 고쳐 NAS 에 올리고 `build_stream`(HA 는 1분쯤 끊기고 허브 캐스트가 꺼져 다시 띄움). `MJ_data`(앱 자동 업데이트)·mjimage 사이트는 web 에 그대로. 같은 날 사용자 요청으로 `docker/kids/` 아래에 `kids-media`·`kids-faststart` 를 모음 — DSM 프로젝트는 폴더를 옮기면 경로가 어긋나 `get` 이 2105 오류를 내므로 `SYNO.Docker.Project` `delete` 후 `create`(name, share_path `/docker/kids/kids-faststart`, content)로 다시 등록했다(프로젝트 ID 가 바뀜).
 - 로컬 시험 함정: 로컬 서버는 썸네일 캐시가 없어 목록 937개를 그리면 ffmpeg 가 밀려 같은 호스트의 영상 요청이 한참 대기함(크롬 호스트당 6연결) → 목록을 몇 개로 줄여 시험.
 
 ## 배포
@@ -73,7 +73,7 @@
   허용: 토큰 메일이 `KIDS_CAST_ALLOW` 또는 NAS `/docker/reelsnap/config/kids-cast-allow.txt`(git 제외)에 있어야 함(없으면 403).
   또는 **PIN**(2026-12-11): `config/kids-cast-pin.txt` 첫 낱말 ↔ 헤더 `X-Kids-Pin`(server.js CORS Allow-Headers 에 추가). 페이지 `spkPin`(localStorage `home-playlist-spkpin`), `spkAuthed()` = loggedIn() || spkPin 이 스피커·루틴의 loggedIn() 자리를 대신, `askSpkPin`(prompt) — 401/403 에 `pin:true` 면 물음, `badPin` 이면 기억한 PIN 지움(잠금 문구 땐 유지). 서버 잠금: IP 5번/10분, 전체 20번/1시간 테스트 토큰(`KIDS_REMOTE_TEST=1`)은 통과.
   config/ 는 compose 볼륨(`./config:/app/config:ro`, 2026-12-11) → 파일만 고쳐 올리면 빌드 없이 5초 안에 반영(파일 하나만 바인드하면 SMB 덮어쓰기 때 새 파일이 안 보여 폴더째).
-- 로컬 시험(2026-12-10 확인: 기기 8개 찾기, 미니스피커로 NAS mp3 재생·일시정지·이동·끝나면 다음·정지·음량): `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; $env:KIDS_DIR='\\192.168.22.26\web\site\mjimage\kids'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` + 가짜 토큰(TV로 보내기 시험과 같음).
+- 로컬 시험(2026-12-10 확인: 기기 8개 찾기, 미니스피커로 NAS mp3 재생·일시정지·이동·끝나면 다음·정지·음량): `$env:PORT=3199; $env:KIDS_REMOTE_TEST='1'; $env:KIDS_DIR='\\192.168.22.26\docker\kids\kids-media'; node server.js` → 페이지 `?nas=http://127.0.0.1:3199` + 가짜 토큰(TV로 보내기 시험과 같음).
   스피커로 시험할 땐 음량을 먼저 낮추고 끝나면 되돌릴 것.
 - **함정(2026-12-10, 해결)**: NAS 에서 스피커 0개(진단 '받은 응답 0개') = **DSM 방화벽**. Bonjour(5353)만 허용하면 응답 5개(자기 질의)뿐 — 스피커는 질의한 임시 포트로 답함 → 방화벽 규칙 '포트 모두 · 소스 서브넷 192.168.22.0/24 · 허용'(거부 규칙보다 위)으로 해결, 8대 자동 발견.
   방화벽을 못 바꿀 때 대체 = NAS `/docker/reelsnap/kids-cast-devices.txt` 수동 목록(id `m:IP:포트`, 지금은 안 씀).
@@ -221,8 +221,8 @@
   적용은 `applyRate()` 를 활성 플레이어 **PLAYING 때마다** 호출 — loadVideoById 후 1배로 돌아가고, 미리 받기 교대 후에도 새 활성의 PLAYING 에서 맞춰짐(앞 광고는 PLAYING 을 안 내서 정상 속도).
   동기화: listSig 에 `~rate`, 드라이브·JSON 에 rate, mergeLists 필드에 rate. 표시: 목록 행 썸네일 오른쪽 아래 `.thw .rt` 배지(폰 행 폭이 좁아 .sub 줄에 넣으면 mp3 버튼이 밀림), TV 격자 배지 '⏱ 0:10 · 1.5x'
 - NAS 영상(2026-11-10): 항목 id `nas:폴더/파일.mp4`(`isNas`/`nasRel`/`nasUrl`) = (2026-12-28 부터) Reelsnap `/kids/media?path=…&t=토큰` 을 `<video id="nasVideo">` 로 재생 — 위 'NAS 영상 잠금' 절. 예전엔 Web Station `…/site/mjimage/kids/…` 를 바로 썼음.
-  목록·썸네일은 Reelsnap(mjdownloader `server.js` 의 `/kids/list`·`/kids/thumb`, docker-compose 볼륨 `/volume1/web/site/mjimage/kids:/kids:ro`, `NAS_API` = :8443, `?nas=http://127.0.0.1:3199` 로 바꿔 테스트 — 로컬 서버는
-  `$env:PORT=3199; $env:KIDS_DIR='\\192.168.22.26\web\site\mjimage\kids'; node server.js`). `importNas()`(#btnNas, 도구 줄 맨 앞) = 폴더 → 카테고리, 새 파일 추가 + **NAS 에 없는 nas: 항목은 목록에서 뺌**(2026-11-11, NAS 영상만 있던 카테고리가 비면 그것도, 보던 영상이 빠지면 멈춤, 목록이 통째로 비면 confirm — 취소 시 그대로). **함정**: 컨테이너는 `reelsnap` 사용자로 돌아 `/kids/list` 가 EACCES → DSM File Station 에서 kids 폴더 속성 → 권한 → Everyone 읽기(하위 폴더·파일에 적용)로 해결(2026-11-11, 재빌드 불필요).
+  목록·썸네일은 Reelsnap(mjdownloader `server.js` 의 `/kids/list`·`/kids/thumb`, docker-compose 볼륨 `/volume1/docker/kids/kids-media:/kids:ro`, `NAS_API` = :8443, `?nas=http://127.0.0.1:3199` 로 바꿔 테스트 — 로컬 서버는
+  `$env:PORT=3199; $env:KIDS_DIR='\\192.168.22.26\docker\kids\kids-media'; node server.js`). `importNas()`(#btnNas, 도구 줄 맨 앞) = 폴더 → 카테고리, 새 파일 추가 + **NAS 에 없는 nas: 항목은 목록에서 뺌**(2026-11-11, NAS 영상만 있던 카테고리가 비면 그것도, 보던 영상이 빠지면 멈춤, 목록이 통째로 비면 confirm — 취소 시 그대로). **함정**: 컨테이너는 `reelsnap` 사용자로 돌아 `/kids/list` 가 EACCES → DSM File Station 에서 kids 폴더 속성 → 권한 → Everyone 읽기(하위 폴더·파일에 적용)로 해결(2026-11-11, 재빌드 불필요).
   재생: `playIndex` 가 nas 면 `playNas`(유튜브 stopVideo + `#player-wrap.nas` 로 yt 숨김, 시작 시각은 `#t=초`), 아니면 `nasStop` 후 기존 경로. **플레이어 조작은 `ctl()`**(nasOn 이면 `VID` = 유튜브와 같은 이름의 video 래퍼) —
   진행 막대·스크럽·seekByTotal·togglePlay·applyRate·openStart 가 이걸 씀. 활성 유튜브의 onStateChange/onError 는 nasOn 이면 무시, 미리 받기는 다음이 nas 면 대기 플레이어 비움.
   video 이벤트: playing(덮개 숨김·속도·미리 받기)·ended(다음)·error(bad 표시 후 건너뜀). 썸네일 404 는 document error 캡처로 기본 그림(NAS_NOTHUMB). 목록 행은 mp3 다운 대신 'NAS'
