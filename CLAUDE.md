@@ -211,6 +211,13 @@
   '처음부터로' = 지우기. 폰은 화면 가운데 카드. ⏱·✕ 위 mousedown 은 행 draggable 을 잠시 꺼 DnD 가 안 시작되게) 로 설정, `loadVideoById({videoId,startSeconds})` 로 재생, 미리 받기도 그 지점에서 대기.
   일시정지 때 `#btnMark`(2026-11-25, .m 안 다음 버튼 오른쪽에 absolute — 가운데 정렬 유지, 폰은 #bar 기준 영상 틀 오른쪽 아래, 캐스트 중엔 숨김. TV 도 표시(2026-11-25) — `barButtons()` 순서가 이전·재생·다음·⏱·전체화면으로 바뀌므로 생기거나 사라질 때 `paintMark` 가 포커스 있던 버튼을 따라 `barIdx` 를 다시 잡음, 포커스 링은 빨강): `paintMark()`(tickProgress·setPlayIcon 때) 가 두 모양(`dataset.mode`): 'set' 노랑 = PAUSED 이고 지금 위치 ≠ start → 지금 위치 표시, 누르면 그 초를 start 로 / 'clear' 초록 `.same` = start 가 있음(재생 중에도 늘 보임) → 저장된 시각 표시, 누르면 해제.
   동기화 서명 `listSig` 에 `@start` 가 들어가 시작 시각만 바꿔도 드라이브로 밀림(드라이브 파일·JSON 내보내기에도 start 포함). TV 골라 보기 썸네일에 ⏱ 배지
+- **용어(2026-12-28)**: 화면·README 에서는 '카테고리'를 **'리스트'** 로 부른다(사용자 요청). 코드 이름(`cats`·`cat`·`catCol`·#catDlg…)과 localStorage·드라이브 파일 키는 그대로. 이 문서의 '카테고리' = 화면의 '리스트'. 새 문구는 '리스트'로 쓴다
+- 리스트 숨기기(2026-12-28): `hidCats`(이름 배열, localStorage `home-playlist-cathide`, 드라이브 파일 `hidden`) · `isHid(name)` · `shownCats()` · `allCount()`('전체' 숫자) · `toggleCatHide(name)`(편집 창 #catDlg 줄의 눈 버튼 `.eye`, `ICON.eye/eyeOff`).
+  효과: `view()` 의 '전체'가 숨긴 리스트 영상을 뺌(→ 재생 순서·TV 오른쪽 목록·골라 보기 전부), TV(`tvChips`)·허브엔 탭 없음, **`curCat()` 은 앱 모드(TVAPP)에서 숨긴 이름이면 ''**(TV 가 그 리스트를 보던 중 숨겨지면 전체로).
+  PC·폰 `#cats` 는 숨긴 탭을 맨 뒤에 `.tab.hid`(점선·흐림·눈 가림)로 남겨 눌러서 관리(그 탭을 고른 채 넣으면 그 리스트로). 아침 루틴이 숨긴 리스트면 TV(`kidsTvRoutine`)·스피커(`spkRoutinePayload`) 모두 전체(숨긴 것 빼고), 루틴 창 선택지에 '(숨김 — 전체로 재생)'.
+  동기화: `stateSig` 5번째 인자 hid(정렬해 붙임), 원격만 바뀜 = 원격 값(예전 파일엔 `hidden` 키가 없음 → 이 기기 것 유지), 둘 다 = `mergeNames`. `normalizeCats` 가 없는 이름을 버리고 `renameCat` 이 이름을 따라 바꿈.
+  허브: `pushHubList` 가 숨긴 리스트와 그 영상을 빼고 보냄 → google_ha 카드는 안 고쳐도 됨(허브 화면은 `hidCats = []`).
+  시험: 로컬(8765)에서 콘솔로 items·cats 를 넣고 `toggleCatHide`, `?app=1` 로 TV 화면, 동기화는 `driveRead`/`driveWrite` 를 가짜로 바꿔 네 경우(처음·원격만·예전 파일·둘 다) 확인함
 - 카테고리(2026-11-10): `cats`(이름 배열, 순서 = 탭 순서, localStorage `home-playlist-cats`) + 항목 `cat`(이름 하나, 없으면 '전체'에만) + 기기별 `settings.cat`('' = 전체, `curCat()` 은 없는 이름이면 '').
   `view()` = 지금 카테고리에 보이는 items 인덱스 배열 — **목록 행 번호·끌기(dragFrom/dropTarget)·`moveItem(from,to)`·TV `tvSel`/`tvMove` 는 전부 view 안의 위치**, 재생·삭제·⏱(`playIndex`/`removeItem`/`openStart`)은 items 인덱스.
   `moveItem` 은 to 번째 영상 앞(위로)·뒤(아래로)에 끼워 다른 카테고리 영상의 자리는 안 건드림(전체 보기에선 예전과 동일). `rebuildOrder`/`shuffled` 도 view 기준 → 재생이 카테고리 안에서만 돎.
