@@ -1753,13 +1753,34 @@ function step(dir){
 }
 
 /* ---------- NAS 파일 (하이쮸 kids 폴더) ----------
-   항목 id 가 'nas:폴더/파일.mp4' 이면 NAS Web Station 의 파일을 <video id="nasVideo"> 로 재생한다(Range 지원이라 탐색 가능).
-   목록·썸네일은 Reelsnap 서버(mjdownloader server.js 의 /kids/list·/kids/thumb). ?nas=http://127.0.0.1:3199 로 서버 바꿔 테스트 */
-const NAS_MEDIA = 'https://stepersjmj.synology.me/site/mjimage/kids/';
+   항목 id 가 'nas:폴더/파일.mp4' 이면 NAS 의 파일을 <video id="nasVideo"> 로 재생한다(Range 지원이라 탐색 가능).
+   목록·영상·썸네일 모두 Reelsnap 서버(mjdownloader server.js 의 /kids/list·/kids/media·/kids/thumb). ?nas=http://127.0.0.1:3199 로 서버 바꿔 테스트.
+   2026-12-28 잠금: 목록·영상은 로그인(허용 계정)이나 PIN 이 있어야 한다. 영상 주소엔 서버가 준 12시간짜리 토큰(/kids/token)을 붙인다 — 비밀 키는 서버에만 있다 */
 const NAS_API = new URLSearchParams(location.search).get('nas') || 'https://stepersjmj.synology.me:8443';
 const isNas = it => !!it && typeof it.id === 'string' && it.id.startsWith('nas:');
 const nasRel = id => id.slice(4);
-const nasUrl = id => NAS_MEDIA + nasRel(id).split('/').map(encodeURIComponent).join('/');
+const NAS_TOK_KEY = 'home-playlist-nastok';
+let nasTok = (() => { try { const o = JSON.parse(localStorage.getItem(NAS_TOK_KEY)); return o && o.t && o.exp > Date.now() ? o : null; } catch { return null; } })();
+let nasTokJob = null, nasAsked = false;
+const nasUrl = id => NAS_API + '/kids/media?path=' + encodeURIComponent(nasRel(id)) + '&t=' + encodeURIComponent(nasTok ? nasTok.t : '');
+function setNasTok(o){ nasTok = o && o.t && o.exp > Date.now() ? { t: o.t, exp: o.exp } : null; try { nasTok ? localStorage.setItem(NAS_TOK_KEY, JSON.stringify(nasTok)) : localStorage.removeItem(NAS_TOK_KEY); } catch {} }
+// 토큰이 3시간 넘게 남았으면 그대로, 아니면 새로 받는다(force = 무조건). ask = 막혔을 때 PIN 을 물어볼지(직접 누른 동작에서만). 못 받으면 null
+async function nasToken(force, ask){
+  if (!force && nasTok && nasTok.exp - Date.now() > 3 * 3600e3) return nasTok;
+  if (HUB) return nasTok && nasTok.exp > Date.now() ? nasTok : null;   // 허브는 카드가 목록과 같이 준다
+  nasTokJob ||= (async () => {
+    for (let n = 0; n < 2; n++) {
+      try { setNasTok(await spkFetch('/kids/token')); return nasTok; }
+      catch (e) {
+        if (!e.status) return nasTok && nasTok.exp > Date.now() ? nasTok : null;   // 서버에 못 닿음 → 가진 것으로
+        if (!(ask && n === 0 && (e.badPin || e.pinOk) && !e.message.includes('잠시') && askSpkPin('NAS 영상을 보려면 구글 로그인(허용된 계정)이나 PIN 이 필요해요.'))) { setNasTok(null); nasTokErr = e.message; return null; }
+      }
+    }
+    return null;
+  })().finally(() => { nasTokJob = null; });
+  return nasTokJob;
+}
+let nasTokErr = '', nasSeq = 0, nasRetryId = '';
 const nv = $('#nasVideo');
 let nasOn = false;   // 지금 활성 재생기가 <video> 인가
 // 유튜브 플레이어와 같은 이름의 함수 → 진행 막대·속도·건너뛰기·시작 시각 코드가 ctl() 하나로 둘 다 다룸
@@ -1778,18 +1799,37 @@ const ctl = () => nasOn ? VID : player;
 function playNas(it){
   try { player.stopVideo(); } catch {}            // 유튜브는 멈춤 (stopVideo 는 PAUSED 를 안 내서 일시정지 덮개가 안 뜸)
   nasOn = true; $('#player-wrap').classList.add('nas');
-  nv.src = nasUrl(it.id) + (startOf(it) ? '#t=' + startOf(it) : '');   // 시작 시각은 미디어 조각(#t=초)
-  nv.play().catch(() => {});
+  const seq = ++nasSeq, go = () => { nv.src = nasUrl(it.id) + (startOf(it) ? '#t=' + startOf(it) : ''); nv.play().catch(() => {}); };   // 시작 시각은 미디어 조각(#t=초)
+  if (nasTok && nasTok.exp - Date.now() > 3 * 3600e3) return go();   // 누른 그 자리에서 바로 재생(자동 재생 허용이 안 끊기게)
+  nv.removeAttribute('src');
+  const ask = !TVAPP && !nasAsked; nasAsked = true;   // PIN 은 PC·폰에서 한 번만 물어봄 (TV·허브엔 입력할 길이 없음)
+  nasToken(false, ask).then(tok => {
+    if (seq !== nasSeq || !nasOn) return;
+    if (tok) return go();
+    showCover('NAS 영상은 로그인이나 PIN 이 필요해요'); setPlayIcon(false);
+    toast(HUB ? 'NAS 영상을 불러오지 못했어요' : 'NAS 영상: ' + (nasTokErr || '로그인이나 PIN 이 필요해요'), 4000);
+  });
 }
 function nasStop(){
-  nasOn = false; $('#player-wrap').classList.remove('nas');
+  nasOn = false; nasSeq++; $('#player-wrap').classList.remove('nas');
   nv.pause(); nv.removeAttribute('src'); nv.load();
 }
-nv.addEventListener('playing', () => { if (!nasOn) return; hideCover(); setPlayIcon(true); applyRate(); if (!mainStarted) { mainStarted = true; preloadNext(); } });
+nv.addEventListener('playing', () => { if (!nasOn) return; nasRetryId = ''; hideCover(); setPlayIcon(true); applyRate(); if (!mainStarted) { mainStarted = true; preloadNext(); } });
 nv.addEventListener('pause', () => { if (nasOn && !nv.ended) setPlayIcon(false); });
 nv.addEventListener('ended', () => { if (!nasOn) return; setPlayIcon(false); showCover('다음 영상…'); setTimeout(() => step(1), 150); });
 nv.addEventListener('error', () => {
   if (!nasOn || !nv.getAttribute('src') || idx < 0 || !items[idx]) return;
+  // 토큰이 끝났거나 서버가 다시 켜져 못 쓰게 됐을 수 있다 → 새로 받아 한 번만 다시 (보던 자리부터)
+  const it = items[idx], seq = nasSeq;
+  if (nasRetryId !== it.id) {
+    nasRetryId = it.id; const at = nv.currentTime || startOf(it) || 0;
+    nasToken(true, false).then(tok => {
+      if (seq !== nasSeq || !nasOn || items[idx] !== it) return;
+      if (!tok) { showCover('NAS 영상은 로그인이나 PIN 이 필요해요'); setPlayIcon(false); return; }
+      nv.src = nasUrl(it.id) + (at ? '#t=' + Math.floor(at) : ''); nv.play().catch(() => {});
+    });
+    return;
+  }
   items[idx].bad = true; save(); toast('NAS 파일을 재생할 수 없음 → 건너뜀'); rebuildOrder(); render();
   setTimeout(() => step(1), 300);
 });
@@ -1798,9 +1838,13 @@ async function importNas(){
   const btn = $('#btnNas'), label = btn.querySelector('span');
   btn.disabled = true; label.textContent = 'NAS 확인 중…';
   try {
-    const r = await fetch(NAS_API + '/kids/list', { cache: 'no-store' });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !Array.isArray(j.folders)) throw new Error(j.error || ('HTTP ' + r.status));
+    let j;
+    for (let n = 0; ; n++) {   // 잠겨 있으면(로그인 안 함·허용 안 된 계정) PIN 을 한 번 물어봄
+      try { j = await spkFetch('/kids/list'); break; }
+      catch (e) { if (!(n === 0 && e.status && (e.badPin || e.pinOk) && !e.message.includes('잠시') && askSpkPin('NAS 영상 목록은 구글 로그인(허용된 계정)이나 PIN 이 필요해요.'))) throw e; }
+    }
+    if (!Array.isArray(j.folders)) throw new Error(j.error || '목록 형식이 다름');
+    nasToken(false, false);
     // NAS 에서 지운 파일은 목록에서도 뺀다 (nas: 항목 중 지금 목록에 없는 것). 그 때문에 비게 된 카테고리(NAS 영상만 있던 것)도 지움
     const onNas = new Set(j.folders.flatMap(f => f.files.map(x => 'nas:' + (f.name ? f.name + '/' : '') + x.name)));
     const gone = items.filter(x => isNas(x) && !onNas.has(x.id));
@@ -2730,7 +2774,7 @@ const SPK_PIN_KEY = 'home-playlist-spkpin';
 let spkPin = localStorage.getItem(SPK_PIN_KEY) || '';
 const spkAuthed = () => loggedIn() || !!spkPin;
 function askSpkPin(why){
-  const v = prompt((why ? why + '\n\n' : '') + '스피커 PIN 을 넣어 주세요 (NAS 에 정해 둔 숫자 — 이 기기에 기억해요)', '');
+  const v = prompt((why ? why + '\n\n' : '') + 'PIN 을 넣어 주세요 (NAS 에 정해 둔 숫자 — 이 기기에 기억해요)', '');
   if (v == null || !v.trim()) return false;
   spkPin = v.trim(); localStorage.setItem(SPK_PIN_KEY, spkPin);
   return true;
@@ -3052,6 +3096,7 @@ if (HUB) {
     if (e.source !== window.parent || window.parent === window || !e.data) return;
     if (e.data.hz === 'pause') { if (playingNow()) ctl().pauseVideo(); return; }
     if (e.data.hz !== 'list' || !Array.isArray(e.data.items)) return;
+    if (e.data.media && e.data.media.t) setNasTok(e.data.media);   // NAS 영상 주소에 붙일 토큰 (카드가 서버에서 받아 줌)
     const next = e.data.items.filter(x => x && typeof x.id === 'string' && (/^[\w-]{11}$/.test(x.id) || x.id.startsWith('nas:')))
       .map(x => ({ id: x.id, title: String(x.title || ''), ...(x.start > 0 ? { start: +x.start } : {}), ...rateField(x), ...(x.cat ? { cat: String(x.cat) } : {}) }));
     const nc = (Array.isArray(e.data.cats) ? e.data.cats : []).map(String), col = e.data.colors && typeof e.data.colors === 'object' ? e.data.colors : {};
