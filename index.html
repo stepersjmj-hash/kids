@@ -459,6 +459,7 @@
   #catPickList { display:flex; flex-wrap:wrap; gap:8px; }
   #catPickList .tab { height:40px; font-size:16px; padding:2px 16px 0; }
   #catPickList .none { color:var(--sub); border-style:dashed; }
+  #catPickHint { display:block; margin:-4px 0 12px; font-size:13px; color:var(--sub); }
   #catRows { display:flex; flex-direction:column; gap:8px; }
   #catRows .r, #catDlg .add { display:flex; gap:6px; align-items:center; }
   #catDlg input { flex:1; min-width:0; height:40px; border:1px solid var(--line2); border-radius:12px; padding:0 12px; background:#fff; font:400 15px/1 var(--gowun); color:var(--text); }
@@ -751,8 +752,9 @@
 <div id="catPick" class="dlg" hidden><div class="box">
   <b>어느 리스트에 넣을까요?</b>
   <p id="catPickTitle"></p>
+  <small id="catPickHint">누를 때마다 넣고 빼요 — 여러 리스트에 같이 넣을 수 있어요</small>
   <div id="catPickList"></div>
-  <div class="btns"><button id="catPickNew">+ 새 리스트</button><span class="sp"></span><button id="catPickClose">닫기</button></div>
+  <div class="btns"><button id="catPickNew">+ 새 리스트</button><span class="sp"></span><button id="catPickClose">완료</button></div>
 </div></div>
 <div id="catDlg" class="dlg" hidden><div class="box">
   <b>리스트</b>
@@ -838,6 +840,39 @@ const startOf = it => it && it.start > 0 ? it.start : 0;
 const RATES = [1, 1.25, 1.5, 0.75];
 const rateOf = it => it && it.rate > 0 && it.rate !== 1 ? it.rate : 1;
 const rateField = x => rateOf(x) !== 1 ? { rate: rateOf(x) } : {};
+/* 같은 영상을 여러 리스트에 (2026-12-30): 항목 하나 = (id, cat). 한 리스트 안에서는 같은 id 가 하나뿐이고, 리스트가 다르면 같은 id 가 또 있어도 된다.
+   리스트 없는 항목(전체에만)은 그 영상이 어느 리스트에도 없을 때만 하나 — 리스트에 넣으면 그 항목이 그 리스트로 간다.
+   시작 시각·속도·재생 불가는 영상(id)에 딸린 값이라 같은 id 항목들에 같이 적는다(sibs) */
+const keyOf = x => x.id + '\n' + (x.cat || '');
+const sibs = it => it ? items.filter(x => x.id === it.id) : [];
+function dedupeItems(arr){
+  const seen = new Set(), listed = new Set(arr.filter(x => x && x.cat).map(x => x.id));
+  return arr.filter(x => x && x.id && !(!x.cat && listed.has(x.id)) && !seen.has(keyOf(x)) && seen.add(keyOf(x)));
+}
+// 지금 보는 항목을 목록이 바뀐 뒤에도 따라가기: 같은 항목 → 같은 (id, 리스트) → 같은 영상 순
+const curItem = () => idx >= 0 && items[idx] ? items[idx] : null;
+function findCur(c){
+  if (!c) return -1;
+  let j = items.indexOf(c);
+  if (j < 0) j = items.findIndex(x => keyOf(x) === keyOf(c));
+  if (j < 0) j = findId(c.id);
+  return j;
+}
+// 이 영상의 항목 하나: 지금 리스트에 보이는 것 먼저, 없으면 아무 데나
+function findId(id){ const v = view().find(i => items[i].id === id); return v !== undefined ? v : items.findIndex(x => x.id === id); }
+// 영상을 cat 리스트('' = 리스트 없이)에 넣는다 → 넣었으면 true, 이미 거기 있으면 false. 새 항목은 늘 목록 맨 끝.
+// 다른 리스트에 이미 있는 영상이면 제목·시작 시각·속도를 그대로 가져온다
+function addTo(id, cat, title){
+  if (!cat) { if (items.some(x => x.id === id)) return false; }
+  else {
+    if (items.some(x => x.id === id && x.cat === cat)) return false;
+    const loose = items.find(x => x.id === id && !x.cat);
+    if (loose) { const cur = curItem(); items.splice(items.indexOf(loose), 1); loose.cat = cat; items.push(loose); idx = findCur(cur); return true; }
+  }
+  const o = items.find(x => x.id === id);
+  items.push({ id, title: title || (o && o.title) || '', ...(startOf(o) ? { start: o.start } : {}), ...rateField(o), ...(cat ? { cat } : {}) });
+  return true;
+}
 
 /* ---------- 리스트 ----------
    cats = 리스트 이름 배열(순서 = 탭 순서, 드라이브로 동기화), 영상마다 cat(이름 하나, 없으면 '전체'에만).
@@ -853,10 +888,16 @@ let catCol = {};   // 리스트 이름 → 색 번호(CAT_COLORS 자리). 만들
 let hidCats = [];
 const isHid = name => !!name && hidCats.includes(name);
 const shownCats = () => cats.filter(c => !isHid(c));
-const allCount = () => items.filter(x => !isHid(x.cat)).length;   // '전체' 탭 숫자
+const allCount = () => viewOf('').length;   // '전체' 탭 숫자 (여러 리스트에 든 영상은 한 번만)
 const curCat = () => cats.includes(settings.cat) && !(TVAPP && isHid(settings.cat)) ? settings.cat : '';
 // 지금 리스트에 보이는 영상들의 items 인덱스 (목록 행·골라 보기 칸의 '위치'는 이 배열의 위치)
-const view = () => { const c = curCat(), out = []; items.forEach((it, i) => { if (c ? it.cat === c : !isHid(it.cat)) out.push(i); }); return out; };
+// '전체'는 숨긴 리스트를 빼고, 여러 리스트에 든 영상은 맨 앞의 항목 하나만 (같은 영상이 두 번 나오지 않게)
+function viewOf(c){
+  const out = [], seen = new Set();
+  items.forEach((it, i) => { if (c ? it.cat === c : !isHid(it.cat) && !seen.has(it.id) && seen.add(it.id)) out.push(i); });
+  return out;
+}
+const view = () => viewOf(curCat());
 const catField = () => curCat() ? { cat: curCat() } : {};   // 새로 넣는 영상은 지금 고른 리스트로
 const catCount = name => items.filter(x => x.cat === name).length;
 // 리스트 색: catCol 의 번호(만들 때 안 쓰인 색 중 첫 번째). '전체'·리스트 없음은 색 없음
@@ -867,6 +908,7 @@ function paintCat(el, name){ const c = catColor(name); if (c) { el.style.setProp
 function normalizeCats(){
   cats = [...new Set(cats.map(s => String(s).trim()).filter(Boolean))];
   for (const it of items) { if (it.cat && !cats.includes(it.cat)) cats.push(it.cat); if (!it.cat) delete it.cat; }
+  { const cur = curItem(), n = items.length; items = dedupeItems(items); if (items.length !== n) idx = findCur(cur); }   // 한 리스트 안의 같은 영상은 하나만
   // 색 번호: 없어진 리스트 것은 버리고, 없는 리스트는 안 쓰인 색 중 첫 번째(다 쓰였으면 자리 순서로 돌림)
   const keep = {}; for (const c of cats) if (Number.isInteger(catCol[c]) && catCol[c] >= 0) keep[c] = catCol[c];
   catCol = keep;
@@ -927,11 +969,11 @@ async function deleteCat(name){
   const withItems = how === 'all';
   cats = cats.filter(c => c !== name);
   if (withItems) {
-    const curId = idx >= 0 && items[idx] ? items[idx].id : null, wasCur = curId && items[idx].cat === name;
+    const cur = curItem(), wasCur = cur && cur.cat === name;
     items = items.filter(it => it.cat !== name);
     if (wasCur) { idx = -1; if (nasOn) nasStop(); else { try { player.stopVideo(); } catch {} } showCover('재생목록에서 영상을 선택하세요'); }   // 보던 영상이 지워졌으면 멈춤
-    else idx = curId ? items.findIndex(x => x.id === curId) : -1;
-  } else items.forEach(it => { if (it.cat === name) delete it.cat; });
+    else idx = findCur(cur);
+  } else items.forEach(it => { if (it.cat === name) delete it.cat; });   // 다른 리스트에도 든 영상은 normalizeCats 가 리스트 없는 쪽을 뺌
   if (settings.cat === name) settings.cat = '';
   if (routine && routine.cat === name) { routine = { ...routine, cat: '' }; pushSpkRoutine(true); }   // 아침 루틴은 전체로(공유 루틴도 바꿈)
   catsChanged();
@@ -947,11 +989,37 @@ function toggleCatHide(name){
   toast(hide ? `'${name}' 리스트를 숨겼어요 — TV 와 '전체'에 안 나와요` + rt : `'${name}' 리스트가 다시 보여요`, 3000);
 }
 function moveCat(from, to){ if (from === to || from < 0 || to < 0 || from >= cats.length || to >= cats.length) return; const [c] = cats.splice(from, 1); cats.splice(to, 0, c); catsChanged(); }
+// 행을 리스트 탭에 끌어 놓기 = 이 항목을 그 리스트로 옮김. '전체'에 놓으면 지금 리스트에서 뺌(다른 리스트에도 있으면 거기엔 남음)
 function setItemCat(i, name){
   const it = items[i]; if (!it || (it.cat || '') === (name || '')) return;
-  if (name) it.cat = name; else delete it.cat;
+  const cur = curItem(), from = it.cat, others = sibs(it).length > 1;
+  if (name) {
+    if (items.some(x => x.id === it.id && x.cat === name)) { toast(`이미 '${name}' 에 있는 영상입니다`, 1800); return; }
+    it.cat = name;
+  } else if (others) items = items.filter(x => x !== it);
+  else delete it.cat;
+  idx = findCur(cur);
   catsChanged();
-  toast(name ? `'${name}' 에 넣었습니다` : '리스트를 뺐습니다 (전체에만)', 1500);
+  toast(name ? `'${name}' 에 넣었습니다` : others ? `'${from}' 에서 뺐습니다 (다른 리스트에는 그대로)` : '리스트를 뺐습니다 (전체에만)', 1800);
+}
+// 리스트 고르기 창: 누를 때마다 그 리스트에 넣고 뺌. name '' = 모든 리스트에서 빼고 전체에만
+function toggleItemCat(id, name){
+  const mine = items.filter(x => x.id === id); if (!mine.length) return;
+  const cur = curItem();
+  let msg;
+  if (!name) {
+    if (mine.every(x => !x.cat)) return;
+    const keep = mine.includes(cur) ? cur : mine[0];
+    items = items.filter(x => x.id !== id || x === keep); delete keep.cat;
+    msg = '모든 리스트에서 뺐습니다 (전체에만)';
+  } else {
+    const has = mine.find(x => x.cat === name);
+    if (!has) { addTo(id, name); msg = `'${name}' 에 넣었습니다`; }
+    else { if (mine.length > 1) items = items.filter(x => x !== has); else delete has.cat; msg = `'${name}' 에서 뺐습니다`; }
+  }
+  idx = findCur(cur);
+  catsChanged();
+  toast(msg, 1500);
 }
 
 function save(){
@@ -1164,17 +1232,23 @@ async function driveWrite(data){
 }
 // local/remote/base: [{id,title,start?,cat?}] 배열. base 가 null(처음 연결)이면 합집합
 // 양쪽에 다 있는 영상은 이 기기에서 안 바꾼 칸(시작 시각·리스트)만 원격 값을 따른다
+// 어느 쪽에서든 여러 리스트에 든 영상(같은 id 가 둘 이상)은 (id, 리스트)로, 나머지는 예전처럼 id 로 맞춘다
+// (하나뿐인 영상의 리스트를 바꾼 것은 '옮김'으로 합쳐지고, 여러 리스트에 든 영상은 리스트마다 따로 넣고 뺌)
 function mergeLists(local, remote, base){
-  const Rm = new Map(remote.map(x => [x.id, x])), Bm = new Map((base || []).map(x => [x.id, x]));
-  const L = new Set(local.map(x => x.id));
-  const out = local.filter(x => !(Bm.has(x.id) && !Rm.has(x.id))).map(x => {   // 원격에서 지운 것 제거
-    const r = Rm.get(x.id), b = Bm.get(x.id); if (!r || !b) return x;
+  base = base || [];
+  const multi = new Set();
+  for (const arr of [local, remote, base]) { const seen = new Set(); for (const x of arr) seen.has(x.id) ? multi.add(x.id) : seen.add(x.id); }
+  const kf = x => multi.has(x.id) ? keyOf(x) : x.id;
+  const Rm = new Map(remote.map(x => [kf(x), x])), Bm = new Map(base.map(x => [kf(x), x]));
+  const L = new Set(local.map(kf));
+  const out = local.filter(x => !(Bm.has(kf(x)) && !Rm.has(kf(x)))).map(x => {   // 원격에서 지운 것 제거
+    const r = Rm.get(kf(x)), b = Bm.get(kf(x)); if (!r || !b) return x;
     const y = { ...x };
     for (const k of ['start', 'rate', 'cat']) if ((x[k] || '') === (b[k] || '')) { if (r[k]) y[k] = r[k]; else delete y[k]; }
     return y;
   });
-  for (const x of remote) if (!L.has(x.id) && !Bm.has(x.id)) out.push(x);    // 원격에서 새로 생긴 것 추가
-  return out;
+  for (const x of remote) if (!L.has(kf(x)) && !Bm.has(kf(x))) out.push(x);    // 원격에서 새로 생긴 것 추가
+  return dedupeItems(out);
 }
 // 리스트 이름 목록도 같은 방식 (이 기기 순서 + 원격에서 새로 생긴 것 − 원격에서 지운 것)
 function mergeNames(local, remote, base){
@@ -1218,11 +1292,11 @@ async function driveSync(){
       let updatedAt = remote ? remote.updatedAt : 0;
       if (push) { updatedAt = Date.now(); await driveWrite({ updatedAt, items: next, cats: nextCats, colors: nextCol, routine: nextRt, hidden: nextHid }); }
       if (next && sig(next, nextCats, nextCol, nextRt, nextHid) !== sig(local, localCats, localCol, localRt, localHid)) {
-        const old = new Map(items.map(x => [x.id, x]));
-        const curId = idx >= 0 && items[idx] ? items[idx].id : null;
+        const old = new Map(items.map(x => [x.id, x]));   // 제목·재생 불가 표시는 영상(id)에 딸린 것
+        const cur = curItem();
         items = next.map(x => ({ ...(old.get(x.id) || {}), id: x.id, title: x.title || old.get(x.id)?.title || '', start: x.start > 0 ? x.start : undefined, rate: rateOf(x) !== 1 ? rateOf(x) : undefined, cat: x.cat || undefined }));
         cats = nextCats.slice(); catCol = { ...nextCol }; hidCats = nextHid.slice(); routine = nextRt || null; normalizeCats(); pushRoutine();
-        idx = curId ? items.findIndex(x => x.id === curId) : -1;
+        idx = findCur(cur);
         save._sig = sig(items, cats, catCol, routine, hidCats); localStorage.setItem(CATHID_KEY, JSON.stringify(hidCats)); localStorage.setItem(ROUTINE_KEY, JSON.stringify(routine)); localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(CATS_KEY, JSON.stringify(cats)); localStorage.setItem(CATCOL_KEY, JSON.stringify(catCol));
         rebuildOrder(); render(); fillTitles();
         toast(`드라이브와 동기화: ${items.length}개`);
@@ -1360,13 +1434,13 @@ async function importSource(src, mode){
     if (settings.pl) { settings.pl = ''; toast('재생목록 연결을 해제했습니다'); }
     if (mode === 'replace') { items = []; idx = -1; if (nasOn) nasStop(); else { try { player.stopVideo(); } catch {} } }
     let added = 0;
-    for (const v of vids) if (v.id && !items.some(x => x.id === v.id)) { items.push({ id: v.id, title: v.title, ...(cat ? { cat } : {}) }); added++; }
+    for (const v of vids) if (v.id && addTo(v.id, cat, v.title)) added++;   // 그 리스트에 이미 있는 것만 건너뜀 (다른 리스트에 있는 건 넣음)
     if (cat && !cats.includes(cat)) cats.push(cat);
     settings.cat = cat; saveSettings();          // 넣은 곳(그 리스트 또는 전체) 탭으로
     catsChanged();
     $('#gModal').hidden = true;
     const dup = vids.length - added;
-    toast(`${vids.length}개 받음${detail} → ${added}개 추가` + (cat ? ` (${cat})` : '') + (dup ? `, ${dup}개는 이미 있음` : ''), 5000);
+    toast(`${vids.length}개 받음${detail} → ${added}개 추가` + (cat ? ` (${cat})` : '') + (dup ? `, ${dup}개는 이미 ${cat ? '그 리스트에 ' : ''}있음` : ''), 5000);
   } catch (e) {
     console.error(e);
     toast(/channel not found/i.test(e.message) ? '이 계정에는 유튜브 채널이 없습니다 — 채널이 있는 계정으로 로그인하세요' : '가져오기 실패: ' + e.message);
@@ -1411,13 +1485,15 @@ let dragFrom = -1;
 function render(){
   const el = $('#list'); el.innerHTML = '';
   const vis = view();
+  const nIn = new Map(); for (const x of items) nIn.set(x.id, (nIn.get(x.id) || 0) + 1);   // 영상마다 든 리스트 수
   // p = 이 리스트 안에서의 위치(번호·끌어서 순서 바꾸기), i = items 인덱스(재생·삭제·시작 시각)
   vis.forEach((i, p) => {
     const it = items[i];
     const d = document.createElement('div');
     d.className = 'item' + (i===idx?' current':'') + (it.bad?' bad':'');
     d.draggable = !TOUCH;
-    const cg = cats.length ? `<button class="cg${it.cat ? ' set' : ''}${catColor(it.cat) ? ' cc" style="--cc:' + catColor(it.cat) : ''}" title="리스트 바꾸기">${esc(it.cat || '리스트 없음')}</button>` : '';
+    const more = (nIn.get(it.id) || 1) - 1;   // 다른 리스트에도 든 영상이면 '음악 +1'
+    const cg = cats.length ? `<button class="cg${it.cat ? ' set' : ''}${catColor(it.cat) ? ' cc" style="--cc:' + catColor(it.cat) : ''}" title="${more ? `리스트 ${more + 1}곳에 있음 — ` : ''}리스트 넣고 빼기">${esc(it.cat || '리스트 없음')}${more ? ' +' + more : ''}</button>` : '';
     d.innerHTML = `
       <div class="grip"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <span class="n">${p+1}</span>
@@ -1444,7 +1520,7 @@ function render(){
     if (TOUCH) attachSwipe(d, i);   // 왼쪽으로 밀어 삭제는 폰만
     el.appendChild(d);
   });
-  if (!vis.length && items.length) el.innerHTML = curCat() ? `<div class="listEmpty">'${esc(curCat())}' 에 아직 영상이 없어요<br>이 탭을 고른 채 링크를 넣거나, 영상의 리스트 버튼으로 옮기세요</div>`
+  if (!vis.length && items.length) el.innerHTML = curCat() ? `<div class="listEmpty">'${esc(curCat())}' 에 아직 영상이 없어요<br>이 탭을 고른 채 링크를 넣거나, 영상의 리스트 버튼으로 넣으세요</div>`
     : `<div class="listEmpty">'전체'에 보이는 영상이 없어요<br>영상이 모두 숨긴 리스트에 들어 있어요 — 흐린 탭을 누르거나 편집에서 다시 보이게 하세요</div>`;
   renderCats(); if (typeof paintMore === 'function') paintMore();
   $('#nowTitle').textContent = idx>=0 && items[idx] ? (items[idx].title||items[idx].id) : '—';
@@ -1518,12 +1594,16 @@ $('#list').addEventListener('drop', e => { if (dragFrom < 0) return; e.preventDe
 function moveItem(from, to){
   const vis = view();
   if (from < 0 || to < 0 || from === to || from >= vis.length || to >= vis.length) return;
-  const curId = idx >= 0 ? items[idx].id : null;
+  const cur = curItem();
   const m = items[vis[from]], anchor = items[vis[to]];
   items.splice(vis[from], 1);
   const a = items.indexOf(anchor);
   items.splice(to > from ? a + 1 : a, 0, m);
-  idx = curId ? items.findIndex(x => x.id === curId) : -1;
+  if (!curCat()) {   // 전체: 이 영상의 다른 리스트 항목이 더 앞에 남으면 줄이 그 자리에 보임 → 옮긴 항목 바로 뒤로 보냄
+    const at = items.indexOf(m), early = items.filter((x, k) => k < at && x.id === m.id && !isHid(x.cat));
+    if (early.length) { items = items.filter(x => !early.includes(x)); items.splice(items.indexOf(m) + 1, 0, ...early); }
+  }
+  idx = findCur(cur);
   save(); rebuildOrder(); render(); preloadNext();   // save() 의 id 서명이 바뀌어 드라이브 동기화도 예약됨
 }
 // 목록 위 리스트 탭 (PC·폰). 리스트가 하나도 없으면 '+ 리스트' 버튼만
@@ -1552,21 +1632,28 @@ function renderCats(){
   if (cats.length) { tab('', '전체', allCount()); [...shownCats(), ...cats.filter(isHid)].forEach(n => tab(n, n, catCount(n))); }   // 숨긴 리스트는 맨 뒤에 흐리게
 }
 // 영상 한 개의 리스트 고르기
+// 누를 때마다 그 리스트에 넣고 뺀다(여러 리스트 가능, 창은 열린 채) — 켜진 탭 = 이 영상이 든 리스트
 function openCatPick(i){
   const it = items[i]; if (!it) return;
-  const dlg = $('#catPick'); dlg.hidden = false;
-  $('#catPickTitle').textContent = it.title || it.id;
-  const list = $('#catPickList'); list.innerHTML = '';
+  const id = it.id, dlg = $('#catPick'); dlg.hidden = false;
+  const list = $('#catPickList');
   const close = () => { dlg.hidden = true; dlg.onclick = null; };
-  for (const name of [...cats, '']) {
-    const b = document.createElement('button');
-    b.className = 'tab' + ((it.cat || '') === name ? ' on' : '') + (name ? '' : ' none') + (isHid(name) ? ' hid' : '');
-    b.innerHTML = (isHid(name) ? ICON.eyeOff : '') + `<span>${esc(name || '없음 (전체에만)')}</span>`;
-    paintCat(b, name);
-    b.onclick = () => { close(); setItemCat(i, name); };
-    list.appendChild(b);
-  }
-  $('#catPickNew').onclick = () => { const n = prompt('새 리스트 이름 (예: 음악)'); if (!n || !n.trim()) return; close(); setItemCat(i, addCat(n)); };
+  const paint = () => {
+    const mine = items.filter(x => x.id === id); if (!mine.length) { close(); return; }
+    const inCats = new Set(mine.map(x => x.cat || ''));
+    $('#catPickTitle').textContent = mine[0].title || id;
+    list.innerHTML = '';
+    for (const name of [...cats, '']) {
+      const b = document.createElement('button'), on = inCats.has(name);
+      b.className = 'tab' + (on ? ' on' : '') + (name ? '' : ' none') + (isHid(name) ? ' hid' : '');
+      b.innerHTML = (isHid(name) ? ICON.eyeOff : '') + `<span>${on && name ? '✓ ' : ''}${esc(name || '없음 (전체에만)')}</span>`;
+      paintCat(b, name);
+      b.onclick = () => { toggleItemCat(id, name); paint(); };
+      list.appendChild(b);
+    }
+  };
+  paint();
+  $('#catPickNew').onclick = () => { const n = prompt('새 리스트 이름 (예: 음악)'); if (!n || !n.trim()) return; const c = addCat(n); if (c && !items.some(x => x.id === id && x.cat === c)) toggleItemCat(id, c); paint(); };
   $('#catPickClose').onclick = close;
   dlg.onclick = e => { if (e.target === dlg) close(); };
 }
@@ -1625,9 +1712,17 @@ function openCatDlg(){
   dlg.onclick = e => { if (e.target === dlg) close(); };
   if (!cats.length) setTimeout(() => inp.focus(), 50);
 }
+// 리스트를 고른 채 지우면 그 리스트에서만 빠지고(다른 리스트에는 남음), '전체'에서 지우면 든 리스트 모두에서 지운다(숨긴 리스트는 그대로)
 function removeItem(i){
-  items.splice(i, 1); if (idx === i) idx = -1; else if (idx > i) idx--;
+  const it = items[i]; if (!it) return 0;
+  const cur = curItem();
+  const gone = curCat() ? [it] : items.filter(x => x === it || (x.id === it.id && !isHid(x.cat)));
+  items = items.filter(x => !gone.includes(x));
+  idx = gone.includes(cur) ? -1 : findCur(cur);
   save(); rebuildOrder(); render(); preloadNext();
+  if (gone.length > 1) toast(`리스트 ${gone.length}곳에서 모두 지웠어요`, 2200);
+  else if (items.some(x => x.id === it.id && !isHid(x.cat))) toast(`'${it.cat}' 에서만 뺐어요 (다른 리스트에는 그대로)`, 2200);
+  return gone.length;
 }
 // 손잡이(≡)를 눌러 끌면 순서 바꾸기 (Pointer Events — 마우스·터치 공통)
 function attachGrip(d, i){
@@ -1767,6 +1862,8 @@ function shuffled(){
   return o;
 }
 function rebuildOrder(){
+  // 보던 영상이 지금 리스트엔 다른 항목으로 들어 있으면(여러 리스트에 든 영상) 그 항목을 '지금 영상'으로 — 표시·다음 순서가 이어지게
+  if (curItem()) { const v = view(); if (!v.includes(idx)) { const j = v.find(i => items[i].id === items[idx].id); if (j !== undefined) idx = j; } }
   order = settings.shuffle ? shuffled() : view().filter(i=>!items[i].bad);   // 고른 리스트 안에서만
   orderPos = order.indexOf(idx);
   nextOrder = null;
@@ -1862,7 +1959,7 @@ nv.addEventListener('error', () => {
     });
     return;
   }
-  items[idx].bad = true; save(); toast('NAS 파일을 재생할 수 없음 → 건너뜀'); rebuildOrder(); render();
+  sibs(items[idx]).forEach(x => { x.bad = true; }); save(); toast('NAS 파일을 재생할 수 없음 → 건너뜀'); rebuildOrder(); render();
   setTimeout(() => step(1), 300);
 });
 // 'NAS에서 가져오기': 폴더마다 리스트(폴더 이름), 그 안의 파일을 영상으로. 이미 있는 건 건너뛰고 새 파일만 추가
@@ -1885,10 +1982,10 @@ async function importNas(){
     if (gone.length) {
       const goneIds = new Set(gone.map(x => x.id));
       const nasOnlyCats = cats.filter(c => items.some(x => x.cat === c) && items.filter(x => x.cat === c).every(isNas));
-      const curId = idx >= 0 && items[idx] ? items[idx].id : null;
+      const cur = curItem();
       items = items.filter(x => !goneIds.has(x.id)); removed = goneIds.size;
-      if (curId && goneIds.has(curId)) { idx = -1; if (nasOn) nasStop(); showCover('재생목록에서 영상을 선택하세요'); }   // 보던 영상이 지워졌으면 멈춤
-      else idx = curId ? items.findIndex(x => x.id === curId) : -1;
+      if (cur && goneIds.has(cur.id)) { idx = -1; if (nasOn) nasStop(); showCover('재생목록에서 영상을 선택하세요'); }   // 보던 영상이 지워졌으면 멈춤
+      else idx = findCur(cur);
       cats = cats.filter(c => !(nasOnlyCats.includes(c) && !items.some(x => x.cat === c)));
     }
     let added = 0, total = 0; const per = [];
@@ -1898,7 +1995,7 @@ async function importNas(){
       for (const x of f.files) {
         total++;
         const id = 'nas:' + (f.name ? f.name + '/' : '') + x.name;
-        if (items.some(y => y.id === id)) continue;
+        if (items.some(y => y.id === id)) continue;   // 어느 리스트에든 이미 있으면 건너뜀 (다른 리스트로 옮겨 둔 파일을 폴더 이름 리스트에 다시 넣지 않게)
         items.push({ id, title: x.name.replace(/\.[^.]+$/, ''), ...(f.name ? { cat: f.name } : {}) }); n++;
       }
       added += n; if (n) per.push(`${f.name || '폴더 밖'} ${n}`);
@@ -1953,7 +2050,7 @@ function onPlayerError(e){
     setTimeout(() => { if (items[idx] !== it || nasOn) return; adMute(); try { player.loadVideoById(startOf(it) ? { videoId: it.id, startSeconds: startOf(it) } : it.id); } catch {} }, 1000);
     return;
   }
-  if (it) { it.bad = true; save(); toast(`재생 불가(코드 ${e.data}) → 건너뜀`); rebuildOrder(); render(); }
+  if (it) { sibs(it).forEach(x => { x.bad = true; }); save(); toast(`재생 불가(코드 ${e.data}) → 건너뜀`); rebuildOrder(); render(); }
   setTimeout(()=>step(1), 300);
 }
 let errRetryId = null;   // 오류 뒤 한 번 다시 시도한 영상 (재생되면·다른 영상을 고르면 비움)
@@ -1963,7 +2060,7 @@ function playIndex(i, viaOrder){
   idx = i; errRetryId = null; adSince = 0;
   if (settings.last !== items[i].id) { settings.last = items[i].id; saveSettings(); }  // 새로 고쳐도 이어 보기
   mainStarted = false;
-  if (!viaOrder) { if (items[i].bad) { items[i].bad = false; } rebuildOrder(); }
+  if (!viaOrder) { if (items[i].bad) { sibs(items[i]).forEach(x => { x.bad = false; }); } rebuildOrder(); }
   render();
   if (!ready) return;
   showCover((items[i].title || items[i].id) + (HUB ? ' — 불러오는 중…' : ''));   // 허브는 NAS 영상 시작까지 10초쯤 걸림
@@ -2056,7 +2153,7 @@ function applyRate(){
 function cycleRate(){
   const it = items[idx]; if (idx < 0 || !it) { toast('재생 중인 영상이 없습니다'); return; }
   const next = RATES[(RATES.indexOf(rateOf(it)) + 1) % RATES.length];
-  if (next === 1) delete it.rate; else it.rate = next;
+  sibs(it).forEach(x => { if (next === 1) delete x.rate; else x.rate = next; });   // 다른 리스트에 든 같은 영상도 같이
   save(); render(); applyRate();   // save() 서명에 속도가 들어 있어 드라이브로 동기화됨
   toast(next === 1 ? '이 영상 보통 속도(1x)' : `이 영상 ${next}x 속도로 — TV 에서도 이 속도`, 1800);
 }
@@ -2078,10 +2175,10 @@ function addFromInput(){
   const ids = raw.split(/[\s,]+/).map(extractId).filter(Boolean);
   if (!ids.length) { toast('유효한 유튜브 URL이 없습니다'); return; }
   let added = 0;
-  for (const id of ids) if (!items.some(x=>x.id===id)) { items.push({id, title:'', ...catField()}); added++; }
+  for (const id of ids) if (addTo(id, curCat())) added++;   // 지금 리스트에 이미 있는 것만 건너뜀
   $('#urlInput').value = '';
   save(); rebuildOrder(); render(); fillTitles();
-  toast(`${added}개 추가됨` + (added && curCat() ? ` → ${curCat()}` : ''));
+  toast(added ? `${added}개 추가됨` + (curCat() ? ` → ${curCat()}` : '') : addMsg(0, ids.length));
   if (idx<0 && added) playIndex(items.length-added);
 }
 // 재생목록의 영상을 모두(순서대로) 지금 리스트에 추가. 이미 있는 영상은 건너뜀. 취소하면 영상 주소였던 경우 그 영상 하나만
@@ -2094,7 +2191,7 @@ async function addPlaylistAll(listId, oneId){
   btn.disabled = false;
   const add = list => {
     let added = 0;
-    for (const id of list) if (!items.some(x => x.id === id)) { items.push({ id, title: '', ...catField() }); added++; }
+    for (const id of list) if (addTo(id, curCat())) added++;
     $('#urlInput').value = '';
     save(); rebuildOrder(); render(); fillTitles();
     return added;
@@ -2107,21 +2204,21 @@ async function addPlaylistAll(listId, oneId){
   // 넣기 전에 리스트 이름을 물음 — 기본값은 재생목록 제목(oEmbed). 그 리스트를 만들어(있으면 그대로) 넣고 그 탭으로 바꿈
   let plTitle = '';
   try { plTitle = ((await (await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/playlist?list=' + listId))).json()).title || '').trim().slice(0, 20); } catch {}
-  const fresh = ids.filter(id => !items.some(x => x.id === id)).length;
-  const name = prompt(`재생목록 영상 ${ids.length}개를 넣을 리스트 이름` + (fresh < ids.length ? ` (이미 있는 ${ids.length - fresh}개는 건너뜀)` : '') +
-    `\n있는 이름이면 그 리스트에 더해집니다. 비우면 리스트 없이 추가.` + (oneId ? '\n취소 = 이 영상 하나만 추가' : ''), plTitle || curCat() || '');
+  const name = prompt(`재생목록 영상 ${ids.length}개를 넣을 리스트 이름` +
+    `\n있는 이름이면 그 리스트에 더해집니다(거기 이미 있는 영상은 건너뜀). 비우면 리스트 없이 추가.` + (oneId ? '\n취소 = 이 영상 하나만 추가' : ''), plTitle || curCat() || '');
   if (name === null) {
-    if (oneId) { const n = add([oneId]); toast(n ? '1개 추가됨' : '이미 목록에 있는 영상입니다'); if (idx < 0 && n) playIndex(items.length - 1); }
+    if (oneId) { const n = add([oneId]); toast(addMsg(n, 1)); if (idx < 0 && n) playIndex(items.length - 1); }
     return;
   }
   const cat = name.trim().slice(0, 20);
   if (cat && !cats.includes(cat)) cats.push(cat);
   let n = 0;
-  for (const id of ids) if (!items.some(x => x.id === id)) { items.push({ id, title: '', ...(cat ? { cat } : {}) }); n++; }
+  for (const id of ids) if (addTo(id, cat)) n++;
   $('#urlInput').value = '';
   normalizeCats(); settings.cat = cat; saveSettings();   // 새 리스트 탭으로
   catsChanged(); fillTitles();
-  toast(n ? `재생목록에서 ${n}개 추가됨` + (cat ? ` → ${cat}` : '') : '모두 이미 목록에 있는 영상입니다', 3000);
+  const dup = ids.length - n;
+  toast(n ? `재생목록에서 ${n}개 추가됨` + (cat ? ` → ${cat}` : '') + (dup ? ` (${dup}개는 이미 있음)` : '') : cat ? `모두 이미 '${cat}' 에 있는 영상입니다` : '모두 이미 목록에 있는 영상입니다', 3000);
   if (idx < 0 && n) playIndex(items.length - n);
 }
 $('#btnAdd').onclick = addFromInput;
@@ -2133,7 +2230,7 @@ $('#btnExport').onclick = () => {
 $('#btnImport').onclick = () => $('#fileInput').click();
 $('#fileInput').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const arr = JSON.parse(await f.text()); for (const x of arr){ const id = typeof x==='string'?extractId(x):x.id; if (id && !items.some(y=>y.id===id)) items.push({id, title:x.title||'', ...(x.start > 0 ? { start: x.start } : {}), ...rateField(x), ...(x.cat ? { cat: String(x.cat) } : catField())}); } normalizeCats(); save(); rebuildOrder(); render(); fillTitles(); toast('가져오기 완료'); }
+  try { const arr = JSON.parse(await f.text()); for (const x of arr){ const id = typeof x==='string'?extractId(x):x.id; if (!id || !addTo(id, x.cat ? String(x.cat) : curCat(), x.title)) continue; const it = items[items.length - 1]; if (sibs(it).length === 1) { if (x.start > 0) it.start = x.start; if (rateOf(x) !== 1) it.rate = rateOf(x); } } normalizeCats(); save(); rebuildOrder(); render(); fillTitles(); toast('가져오기 완료'); }
   catch { toast('JSON 형식이 올바르지 않습니다'); }
   e.target.value = '';
 };
@@ -2174,7 +2271,7 @@ function openStart(i){
   const tickNow = () => { now.querySelector('span').textContent = playingThis ? `지금 위치 ${fmt(nowAt())}` : '지금 위치'; };
   tickNow(); clearInterval(openStart._t); if (playingThis) openStart._t = setInterval(tickNow, 500);
   const close = () => { dlg.hidden = true; dlg.onclick = null; clearInterval(openStart._t); };
-  const apply = sec => { if (sec > 0) it.start = Math.floor(sec); else delete it.start; close(); save(); render(); toast(sec > 0 ? `시작 시각 ${fmt(sec)} 저장` : '시작 시각을 지웠습니다', 1800); };
+  const apply = sec => { sibs(it).forEach(x => { if (sec > 0) x.start = Math.floor(sec); else delete x.start; }); close(); save(); render(); toast(sec > 0 ? `시작 시각 ${fmt(sec)} 저장` : '시작 시각을 지웠습니다', 1800); };
   now.onclick = () => { inp.value = fmt(nowAt()); inp.focus(); };
   $('#startSave').onclick = () => { const sec = parseTime(inp.value); if (isNaN(sec)) { toast('분:초 형식으로 입력하세요 (예: 1:30)'); return; } apply(sec); };
   $('#startClear').onclick = () => apply(0);
@@ -2236,10 +2333,10 @@ function askLogoutTv(){
 }
 function deleteAndContinue(i){
   const wasCur = i === idx;
-  const n = peekNext(); const nextId = wasCur && n >= 0 && n !== i ? items[n].id : null;
+  const n = peekNext(); const nx = wasCur && n >= 0 && n !== i ? items[n] : null;
   removeItem(i);
   if (!wasCur) return;
-  const j = nextId ? items.findIndex(x => x.id === nextId) : -1;
+  const j = nx ? items.indexOf(nx) : -1;
   if (j >= 0) playIndex(j); else { if (nasOn) nasStop(); else { try { player.stopVideo(); } catch {} } showCover(items.length ? '재생목록에서 영상을 선택하세요' : '목록이 비어 있습니다'); }
 }
 // 한 줄 가로 스크롤 줄(#tools·#cats·TV 골라 보기 #tvCats): PC 마우스 휠(세로)을 옆으로 굴리기로 바꿈 — 넘칠 때만
@@ -2267,10 +2364,10 @@ $('#btnMark').onclick = () => {
   const it = items[idx]; if (!it) return;
   let t = 0; try { t = Math.floor(ctl().getCurrentTime() || 0); } catch {}
   if ($('#btnMark').dataset.mode === 'clear' || t < 1) {   // 초록(저장됨)을 다시 누르면 해제
-    const had = startOf(it); delete it.start;
+    const had = startOf(it); sibs(it).forEach(x => { delete x.start; });
     toast(had ? `시작 시각 ${fmt(had)} 해제 — 다음부터 처음부터` : '시작 시각이 없어요', 2200);
   } else {
-    it.start = t;
+    sibs(it).forEach(x => { x.start = t; });
     toast(`시작 시각 ${fmt(t)} 저장 — 다음부터 여기서 시작 (다시 누르면 해제)`, 2400);
   }
   save(); render(); paintMark();   // save() 서명에 시작 시각이 들어 있어 드라이브로도 동기화
@@ -2535,7 +2632,7 @@ function tvRender(){
 // 골라 보기 순서 바꾸기: 가운데 2초 → 고른 영상을 들고(.moving) ◀▶▲▼ 로 한 칸·한 줄씩 옮김, ● 확정, ↩ 취소(원래 순서로)
 let tvMove = -1, tvMoveSnap = null, tvMoveId = null;
 function tvMoveStart(i){
-  tvMove = i; tvMoveSnap = items.map(x => x.id); tvMoveId = items[view()[i]].id;   // i = 리스트 안 위치
+  tvMove = i; tvMoveSnap = items.map(keyOf); tvMoveId = keyOf(items[view()[i]]);   // i = 리스트 안 위치. 항목은 (id, 리스트)로 기억
   tvRender(); toast('◀▶▲▼ 로 옮기고 ● 로 확정, ↩ 는 취소', 3000);
 }
 function tvMoveKey(k){
@@ -2550,20 +2647,20 @@ function tvMoveKey(k){
 }
 function tvMoveCancel(){
   if (tvMoveSnap) {
-    const map = new Map(items.map(x => [x.id, x])), curId = idx >= 0 ? items[idx].id : null;
-    items = tvMoveSnap.map(id => map.get(id)).filter(Boolean);
-    idx = curId ? items.findIndex(x => x.id === curId) : -1;
+    const map = new Map(items.map(x => [keyOf(x), x])), cur = curItem();
+    items = tvMoveSnap.map(k => map.get(k)).filter(Boolean);
+    idx = findCur(cur);
     save(); rebuildOrder(); render(); preloadNext();
-    tvSel = Math.max(0, view().findIndex(i => items[i].id === tvMoveId));
+    tvSel = Math.max(0, view().findIndex(i => keyOf(items[i]) === tvMoveId));
   }
   tvMove = -1; tvMoveSnap = null; tvRender(); toast('순서 바꾸기를 취소했습니다', 1500);
 }
 // 골라 보기를 열면 재생을 잠깐 멈추고, 영상을 고르지 않고 닫으면 이어 재생 (2026-12-09)
-let listPaused = false, listPausedIdx = -1;
+let listPaused = false, listPausedId = null;   // 멈춘 영상은 id 로 기억 (탭을 바꾸면 같은 영상의 다른 리스트 항목으로 idx 가 옮겨 갈 수 있음)
 function tvShow(){
   const vis = view(), p = vis.indexOf(idx);
   listPaused = false;
-  if (ready && idx >= 0) { try { if (ctl().getPlayerState() === 1) { ctl().pauseVideo(); listPaused = true; listPausedIdx = idx; } } catch {} }
+  if (ready && idx >= 0) { try { if (ctl().getPlayerState() === 1) { ctl().pauseVideo(); listPaused = true; listPausedId = items[idx].id; } } catch {} }
   tvSel = p >= 0 ? p : (vis.length ? 0 : -1);
   tvChip = shownCats().length ? Math.max(0, ['', ...shownCats()].indexOf(curCat())) : 0;   // 칩 줄로 올라가면 지금 리스트 탭부터
   $('#tvList').hidden = false; tvRender();
@@ -2589,7 +2686,7 @@ $('#tvClose').onclick = () => window.kidsTvBack();   // 도움말 → 골라 보
 function tvHide(){
   if (tvMove >= 0) { tvMove = -1; tvMoveSnap = null; } $('#tvList').hidden = true;
   // 멈췄던 그 영상 그대로면 이어 재생 (다른 영상을 고르면 playIndex 가 idx 를 바꾸므로 건너뜀)
-  if (listPaused) { listPaused = false; const was = listPausedIdx; setTimeout(() => { if (idx === was && !tvOpen()) { try { if (ctl().getPlayerState() === 2) ctl().playVideo(); } catch {} } }, 60); }
+  if (listPaused) { listPaused = false; const was = listPausedId; setTimeout(() => { if (items[idx] && items[idx].id === was && !tvOpen()) { try { if (ctl().getPlayerState() === 2) ctl().playVideo(); } catch {} } }, 60); }
 }
 function tvKey(k){
   const vis = view(), n = vis.length, C = tvChips().length;
@@ -2632,11 +2729,11 @@ function maybeAutoStart(){
 const bc = 'BroadcastChannel' in window ? new BroadcastChannel('kids-playlist') : null;
 function addIds(ids){
   let added = 0;
-  for (const id of ids) if (!items.some(x => x.id === id)) { items.push({ id, title: '', ...catField() }); added++; }
+  for (const id of ids) if (addTo(id, curCat())) added++;
   if (added) { save(); rebuildOrder(); render(); fillTitles(); }
   return added;
 }
-const addMsg = (n, total) => n ? `${n}개 추가됨` : (total ? '이미 목록에 있는 영상입니다' : '유효한 유튜브 주소가 없습니다');
+const addMsg = (n, total) => n ? `${n}개 추가됨` : (total ? (curCat() ? `이미 '${curCat()}' 에 있는 영상입니다` : '이미 목록에 있는 영상입니다') : '유효한 유튜브 주소가 없습니다');
 if (bc) bc.onmessage = e => {
   if (e.data?.type !== 'add') return;
   const n = addIds(e.data.ids);
@@ -2712,7 +2809,7 @@ function castPaint(){
   const where = spk ? `🔊 ${spk.name}` : '📺 TV';
   showCover(s && s.title ? `${where}에서 ${s.loading ? '준비 중' : '재생 중'} — ${s.title}` : `${where} 에 연결됨 — 목록에서 영상을 고르세요`, s && s.id && !isNas({ id: s.id }) ? s.id : undefined);
   if (s && s.id) {
-    const j = items.findIndex(x => x.id === s.id);
+    const j = items[idx] && items[idx].id === s.id ? idx : findId(s.id);   // 여러 리스트에 든 영상이면 지금 리스트의 항목
     if (j !== idx) { idx = j; render(); }
     if (j < 0) $('#nowTitle').textContent = s.title || s.id;
   }
@@ -2751,8 +2848,9 @@ function tvHandle(m){
       normalizeCats(); save(); i = items.length - 1;
     }
     // 보낸 쪽에서 보던 리스트 안에서 이어 재생 (그 리스트에 이 영상이 없으면 전체)
-    const want = typeof m.cat === 'string' && (m.cat === '' || (cats.includes(m.cat) && !isHid(m.cat) && items[i].cat === m.cat)) ? m.cat : '';
+    const want = typeof m.cat === 'string' && (m.cat === '' || (cats.includes(m.cat) && !isHid(m.cat) && items.some(x => x.id === m.id && x.cat === m.cat))) ? m.cat : '';
     if (want !== curCat()) setCat(want);
+    i = findId(m.id);   // 여러 리스트에 든 영상이면 그 리스트의 항목
     if (tvOpen()) tvHide();
     playIndex(i);
     if (m.t > 1) setTimeout(() => { try { ctl().seekTo(+m.t, true); } catch {} }, 1500);
@@ -3016,7 +3114,7 @@ const rtSetting = rt => rt ? { on: !!rt.on, time: String(rt.time || '07:30').pad
 function spkRoutinePayload(mode){
   const rt = routine, set = rtSetting(rt);
   const c = rt && cats.includes(rt.cat) && !isHid(rt.cat) ? rt.cat : '';   // 숨긴 리스트면 전체(숨긴 것 빼고)
-  const list = set && set.on && set.spk ? items.filter(it => c ? it.cat === c : !isHid(it.cat)).map(it => ({ id: it.id, title: it.title || it.id, start: startOf(it), rate: rateOf(it) })) : [];
+  const list = set && set.on && set.spk ? viewOf(c).map(i => items[i]).map(it => ({ id: it.id, title: it.title || it.id, start: startOf(it), rate: rateOf(it) })) : [];
   return { mode, setting: set, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul', items: list };
 }
 // 서버 루틴을 이 기기에 적용 (같으면 아무것도 안 함)
@@ -3134,9 +3232,9 @@ if (HUB) {
       .map(x => ({ id: x.id, title: String(x.title || ''), ...(x.start > 0 ? { start: +x.start } : {}), ...rateField(x), ...(x.cat ? { cat: String(x.cat) } : {}) }));
     const nc = (Array.isArray(e.data.cats) ? e.data.cats : []).map(String), col = e.data.colors && typeof e.data.colors === 'object' ? e.data.colors : {};
     if (stateSig(next, nc, col, null) === stateSig(items, cats, catCol, null) && !hidCats.length) return;   // 그대로면 보던 것을 건드리지 않음
-    const cur = items[idx]?.id;
+    const cur = curItem();
     items = next; cats = nc; catCol = { ...col }; hidCats = []; normalizeCats();   // 숨긴 리스트는 보내는 쪽이 이미 뺌
-    idx = cur ? items.findIndex(x => x.id === cur) : -1;
+    idx = findCur(cur);
     save(); rebuildOrder(); render();
   });
   let was = null;

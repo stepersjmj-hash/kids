@@ -212,13 +212,22 @@
   일시정지 때 `#btnMark`(2026-11-25, .m 안 다음 버튼 오른쪽에 absolute — 가운데 정렬 유지, 폰은 #bar 기준 영상 틀 오른쪽 아래, 캐스트 중엔 숨김. TV 도 표시(2026-11-25) — `barButtons()` 순서가 이전·재생·다음·⏱·전체화면으로 바뀌므로 생기거나 사라질 때 `paintMark` 가 포커스 있던 버튼을 따라 `barIdx` 를 다시 잡음, 포커스 링은 빨강): `paintMark()`(tickProgress·setPlayIcon 때) 가 두 모양(`dataset.mode`): 'set' 노랑 = PAUSED 이고 지금 위치 ≠ start → 지금 위치 표시, 누르면 그 초를 start 로 / 'clear' 초록 `.same` = start 가 있음(재생 중에도 늘 보임) → 저장된 시각 표시, 누르면 해제.
   동기화 서명 `listSig` 에 `@start` 가 들어가 시작 시각만 바꿔도 드라이브로 밀림(드라이브 파일·JSON 내보내기에도 start 포함). TV 골라 보기 썸네일에 ⏱ 배지
 - **용어(2026-12-28)**: 화면·README 에서는 '카테고리'를 **'리스트'** 로 부른다(사용자 요청). 코드 이름(`cats`·`cat`·`catCol`·#catDlg…)과 localStorage·드라이브 파일 키는 그대로. 이 문서의 '카테고리' = 화면의 '리스트'. 새 문구는 '리스트'로 쓴다
+- **같은 영상을 여러 리스트에(2026-12-30)**: 항목 하나 = (id, cat). 한 리스트 안에서는 같은 id 가 하나뿐, 리스트가 다르면 같은 id 가 또 있어도 된다(`keyOf` = id+'\n'+cat). 리스트 없는 항목은 그 영상이 어느 리스트에도 없을 때만 하나(`dedupeItems` — `normalizeCats`·`mergeLists` 가 부름).
+  넣기는 전부 `addTo(id, cat, title)`(그 리스트에 있으면 false, 리스트 없던 항목은 그 리스트로 옮겨 목록 끝으로, 다른 리스트에 있으면 제목·start·rate 복사) — 입력칸·?add=·유튜브 가져오기·재생목록·JSON. **NAS 에서 가져오기만 예전처럼 id 전체로 거름**(다른 리스트로 옮겨 둔 파일을 폴더 이름 리스트에 다시 넣지 않게).
+  `view()` = `viewOf(curCat())`: '전체'는 같은 id 의 맨 앞 항목 하나만(재생·TV 목록·스피커 루틴 `spkRoutinePayload` 도). `rebuildOrder` 가 보던 영상이 지금 리스트에 다른 항목으로 있으면 idx 를 그 항목으로 옮김(탭을 바꿔도 표시·다음 순서가 이어짐) → idx 를 기억해 비교하던 곳은 id 로(`listPausedId`).
+  목록이 바뀐 뒤 지금 영상 찾기는 `curItem()` → `findCur(c)`(같은 객체 → 같은 (id,cat) → `findId` 지금 리스트 먼저) — `items.findIndex(x => x.id === curId)` 를 새로 쓰지 말 것(여러 리스트에 든 영상이면 엉뚱한 항목).
+  고르기 창 `#catPick` 은 누를 때마다 넣고 빼기(`toggleItemCat(id, name)`, 창은 열린 채, ✓, '없음' = 모두 빼고 하나만), 탭에 끌어 놓기 `setItemCat` 은 옮김(그 리스트에 이미 있으면 거절, '전체'에 놓으면 지금 리스트에서만 뺌). 행 알약은 `음악 +1`.
+  지우기 `removeItem(i)`: 리스트를 고른 채면 그 항목만, '전체'면 보이는 리스트의 같은 id 모두(숨긴 리스트는 남김). '전체'에서 순서를 바꾸면 `moveItem` 이 더 앞에 남은 같은 id 항목을 옮긴 항목 뒤로 보냄(안 그러면 줄이 예전 자리에 보임).
+  start·rate·bad 는 영상에 딸린 값 → 바꿀 때 `sibs(it)` 모두에. TV 순서 바꾸기 스냅샷(`tvMoveSnap`)·`tvMoveId` 는 keyOf.
+  동기화 `mergeLists`: 세 쪽(local·remote·base) 어디서든 id 가 둘 이상인 영상만 (id,cat)로, 나머지는 예전처럼 id 로 맞춤(하나뿐인 영상의 리스트 바꾸기는 '옮김'으로 합쳐짐). 드라이브 파일 형식은 그대로(같은 id 가 cat 만 달리 여러 번). 서버 hublist·google_ha 카드는 목록을 그대로 넘겨서 안 고침.
+  시험(로컬, 콘솔): addTo·toggleItemCat·removeItem·mergeLists 여섯 경우·driveRead/driveWrite 가짜로 원격만 바뀜·탭 바꿀 때 idx·'전체' 순서 바꾸기·`?app=1` 순서 바꾸기 취소 확인함. 실제 드라이브·TV·허브에서는 확인 안 함.
 - 리스트 숨기기(2026-12-28): `hidCats`(이름 배열, localStorage `home-playlist-cathide`, 드라이브 파일 `hidden`) · `isHid(name)` · `shownCats()` · `allCount()`('전체' 숫자) · `toggleCatHide(name)`(편집 창 #catDlg 줄의 눈 버튼 `.eye`, `ICON.eye/eyeOff`).
   효과: `view()` 의 '전체'가 숨긴 리스트 영상을 뺌(→ 재생 순서·TV 오른쪽 목록·골라 보기 전부), TV(`tvChips`)·허브엔 탭 없음, **`curCat()` 은 앱 모드(TVAPP)에서 숨긴 이름이면 ''**(TV 가 그 리스트를 보던 중 숨겨지면 전체로).
   PC·폰 `#cats` 는 숨긴 탭을 맨 뒤에 `.tab.hid`(점선·흐림·눈 가림)로 남겨 눌러서 관리(그 탭을 고른 채 넣으면 그 리스트로). 아침 루틴이 숨긴 리스트면 TV(`kidsTvRoutine`)·스피커(`spkRoutinePayload`) 모두 전체(숨긴 것 빼고), 루틴 창 선택지에 '(숨김 — 전체로 재생)'.
   동기화: `stateSig` 5번째 인자 hid(정렬해 붙임), 원격만 바뀜 = 원격 값(예전 파일엔 `hidden` 키가 없음 → 이 기기 것 유지), 둘 다 = `mergeNames`. `normalizeCats` 가 없는 이름을 버리고 `renameCat` 이 이름을 따라 바꿈.
   허브: `pushHubList` 가 숨긴 리스트와 그 영상을 빼고 보냄 → google_ha 카드는 안 고쳐도 됨(허브 화면은 `hidCats = []`).
   시험: 로컬(8765)에서 콘솔로 items·cats 를 넣고 `toggleCatHide`, `?app=1` 로 TV 화면, 동기화는 `driveRead`/`driveWrite` 를 가짜로 바꿔 네 경우(처음·원격만·예전 파일·둘 다) 확인함
-- 카테고리(2026-11-10): `cats`(이름 배열, 순서 = 탭 순서, localStorage `home-playlist-cats`) + 항목 `cat`(이름 하나, 없으면 '전체'에만) + 기기별 `settings.cat`('' = 전체, `curCat()` 은 없는 이름이면 '').
+- 카테고리(2026-11-10): `cats`(이름 배열, 순서 = 탭 순서, localStorage `home-playlist-cats`) + 항목 `cat`(이름 하나, 없으면 '전체'에만 — 2026-12-30 부터 같은 영상이 리스트마다 항목 하나씩 있을 수 있음, 위 절) + 기기별 `settings.cat`('' = 전체, `curCat()` 은 없는 이름이면 '').
   `view()` = 지금 카테고리에 보이는 items 인덱스 배열 — **목록 행 번호·끌기(dragFrom/dropTarget)·`moveItem(from,to)`·TV `tvSel`/`tvMove` 는 전부 view 안의 위치**, 재생·삭제·⏱(`playIndex`/`removeItem`/`openStart`)은 items 인덱스.
   `moveItem` 은 to 번째 영상 앞(위로)·뒤(아래로)에 끼워 다른 카테고리 영상의 자리는 안 건드림(전체 보기에선 예전과 동일). `rebuildOrder`/`shuffled` 도 view 기준 → 재생이 카테고리 안에서만 돎.
   새로 넣는 영상은 `catField()` 로 지금 카테고리(입력칸·?add=·유튜브 가져오기·JSON·연결 재생목록의 새 영상). UI: PC·폰 `#cats` 탭(행을 탭에 끌어 놓으면 그 카테고리), 행의 `.cg` 알약 → `#catPick`, 편집 → `#catDlg`(이름 바꾸기·손잡이 `.cgrip` 끌기 `attachCatGrip` → `moveCat(from,to)`(Pointer Events, 끄는 줄은 transform·사이 줄은 한 칸씩 비킴, 놓을 때 한 번 반영)·✕ → `deleteCat` 이 고르기 창 `askChoice(title, info, opts)`(#choiceDlg, Promise 로 key·취소 null — 유튜브 가져오기 `importSource` 의 전체/재생목록 이름 카테고리/취소 에도 씀): 카테고리만 / 영상까지 전체(빈 카테고리면 숨김, 보던 영상이 지워지면 멈춤) / 취소, Esc·바깥 = 취소).
