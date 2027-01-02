@@ -273,6 +273,9 @@
   **끄는 동안 DOM 을 옮기면(insertBefore) 포인터 캡처가 풀려 pointerup 이 안 옴** → 행은 transform 으로만 띄우고 표시선(.drop-before/after)으로 자리 표시, 손 뗄 때 `moveItem` 한 번. 리스너는 document 에 걸어 캡처와 무관하게 받음,
   행 왼쪽 스와이프 = 삭제(`attachTouch`, `.item { touch-action:pan-y }`): 행 오른쪽 바깥에 붙은 `.swipeBg`(left:100%, z-index:-1, #list overflow-x:hidden)가 드러나고
   80px 넘으면 `.willDelete`, 놓으면 `askDelete()` 확인 레이어(#confirm) → 삭제/취소. ▲▼ 버튼은 없앰
+- 맨 위로(2027-01-02): 행 번호 아래 `.top`(`.nc` 세로 칸 — 옆에 두면 폰 제목 폭이 줄어서, 첫 줄엔 없음) = `moveItem(p, 0)`(지금 리스트의 맨 위). 스크롤은 그대로 두어 여러 개를 이어서 올릴 수 있음.
+  끌 때 경계 자동 스크롤 = `edgeScroller(el, onScroll)`(경계 60px 안·바깥, rAF 라 손을 멈춰도 계속). 손잡이 끌기는 `attachGrip`, PC DnD 는 document 의 dragover(목록 위 탭·머리로 넘어가도 계속, 옆으로 나가면 멈춤)가 씀.
+  **함정**: 끄는 행을 transform 으로 내리면 scrollHeight 가 늘어 끝없이 내려감 → 시작 때의 끝 위치(`max`)로 막음
 - 진행 막대 `tickProgress` 500ms + 클릭·드래그 이동(`scrubbing` 중엔 tick 멈춤, 놓을 때 seekTo), 제목 옆 점 `renderDots`(order 기준, 25개 넘으면 숫자), TV 이전·다음 썸네일 `renderDeck`, ⏯ 아이콘은 PLAYING/BUFFERING 때 정지 모양
 - 유튜브 자체 UI 숨김: `controls:0`(하단 바·설정·자막 버튼 제거) + iframe 을 위아래 `--crop`(72px)만큼 키워 틀 밖으로 밀어 마우스 올림 때 제목 줄·로고를 가림(영상은 16:9 로 가운데 맞춰져 안 잘림)
   + PAUSED 때 `showCover('일시정지', id)` 로 영상 썸네일(maxresdefault → 없으면 mqdefault) 덮개(유튜브 일시정지 추천 화면 가림). 덮개는 pointer-events:none 이라 눌러서 재개 가능.

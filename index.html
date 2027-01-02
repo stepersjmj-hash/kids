@@ -308,6 +308,10 @@
   .item .grip i { border-radius:2px; background:var(--grip); }
   .item .n { width:28px; height:28px; border-radius:14px; background:var(--bg); color:var(--text); display:flex; align-items:center; justify-content:center; font:400 14px/1 var(--jua); padding-top:2px; flex:none; }
   .item.current .n { background:var(--accent); color:#fff; }
+  .item .nc { display:flex; flex-direction:column; align-items:center; flex:none; }   /* 번호 + 그 아래 '맨 위로' — 옆에 두면 제목 폭이 줄어서 */
+  .item .top { width:28px; height:18px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:var(--sub2); }
+  .item .top:hover { background:#ffe9c2; color:var(--text); }
+  .item .top svg { width:13px; height:13px; }
   .item img { width:68px; height:40px; border-radius:10px; object-fit:cover; background:var(--video); flex:none; }
   .item .t { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
   .item .t em { font:400 13px/1.35 var(--gowun); font-style:normal; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -617,6 +621,8 @@
     .item .grip i { height:2.5px; }
     .item .grip i:nth-child(n+4) { display:none; }
     .item .n { width:30px; height:30px; border-radius:15px; font-size:15px; }
+    .item .top { width:34px; height:28px; margin:0 -2px -4px; }
+    .item .top svg { width:16px; height:16px; }
     .item img { width:72px; height:44px; border-radius:12px; }
     .item .t em { font-size:14px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
     .item .t small { display:none; }
@@ -1465,6 +1471,7 @@ async function fillTitles(){
 const ICON = {
   check: '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14"/><path d="M12 20V9"/><path d="M6.5 14 12 8.5l5.5 5.5"/></svg>',
   eye: '<svg class="ey" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff: '<svg class="ey" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.5"/><path d="M6.3 6.6C3.6 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>',
   repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
@@ -1496,7 +1503,7 @@ function render(){
     const cg = cats.length ? `<button class="cg${it.cat ? ' set' : ''}${catColor(it.cat) ? ' cc" style="--cc:' + catColor(it.cat) : ''}" title="${more ? `리스트 ${more + 1}곳에 있음 — ` : ''}리스트 넣고 빼기">${esc(it.cat || '리스트 없음')}${more ? ' +' + more : ''}</button>` : '';
     d.innerHTML = `
       <div class="grip"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <span class="n">${p+1}</span>
+      <div class="nc"><span class="n">${p+1}</span>${p ? `<button class="top" title="맨 위로 옮기기" aria-label="맨 위로 옮기기">${ICON.top}</button>` : ''}</div>
       <span class="thw"><img src="${thumb(it.id)}" alt="" draggable="false">${rateOf(it) !== 1 ? `<b class="rt" title="재생 속도">${rateOf(it)}x</b>` : ''}</span>
       <div class="t"><em>${esc(it.title||it.id)}</em><div class="sub">${cg}${it.bad ? '<small>재생 불가</small>' : isNas(it) ? '<small>NAS</small>' : `<button class="dl" title="소리만 mp3(128k) 로 내려받기${startOf(it) ? ` — ${fmt(startOf(it))} 부터` : ''}">mp3 다운</button>`}</div></div>
       <button class="st${startOf(it) ? ' set' : ''}" title="시작 시각: 이 영상을 여기서부터 재생">${ICON.clock}${startOf(it) ? `<span>${fmt(startOf(it))}</span>` : ''}</button>
@@ -1505,13 +1512,14 @@ function render(){
     d.addEventListener('click', e => {
       if (d._swiped) return;
       if (e.target.closest('.del')) { removeItem(i); return; }
+      if (e.target.closest('.top')) { moveItem(p, 0); toast('맨 위로 옮겼어요'); return; }
       if (e.target.closest('.st')) { d.draggable = !TOUCH; openStart(i); return; }
       if (e.target.closest('.dl')) { d.draggable = !TOUCH; downloadMp3(i, e.target.closest('.dl')); return; }
       if (e.target.closest('.cg')) { d.draggable = !TOUCH; openCatPick(i); return; }
       playIndex(i);
     });
     // ⏱·✕ 위에서 누르기 시작하면 행 드래그가 시작되지 않게 (draggable 행 안의 버튼)
-    d.addEventListener('mousedown', e => { if (e.target.closest('.st, .del, .dl, .cg')) d.draggable = false; });
+    d.addEventListener('mousedown', e => { if (e.target.closest('.st, .del, .dl, .cg, .top')) d.draggable = false; });
     d.addEventListener('mouseup', () => { d.draggable = !TOUCH; });
     // PC: 행 아무 데나 잡고 끌기 (HTML5 Drag & Drop). 놓을 자리 계산·drop 은 #list 가 받는다 (아래). 리스트 탭 위에 놓으면 그 리스트로
     d.addEventListener('dragstart', e => { dragFrom = p; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(p)); } catch {} d.classList.add('dragging'); });
@@ -1586,6 +1594,36 @@ function dropTarget(y, from){
   return kids.length - 1;
 }
 let dropTo = -1;
+// 끄는 동안 목록 위·아래 경계 가까이(또는 그 바깥)에 있으면 스크롤 — 손을 멈추고 있어도 계속. 경계에 가까울수록 빠름
+// max 는 끌기 시작 때의 끝 위치: 끄는 행을 transform 으로 내리면 scrollHeight 가 늘어 끝없이 내려가는 것을 막음
+function edgeScroller(el, onScroll){
+  const EDGE = 60, max = el.scrollHeight - el.clientHeight; let y = null, raf = 0, last = 0;
+  const speed = () => {   // px/초
+    const r = el.getBoundingClientRect(), up = r.top + EDGE - y, down = y - (r.bottom - EDGE);
+    return up > 0 ? -150 - 750 * Math.min(1, up / EDGE) : down > 0 ? 150 + 750 * Math.min(1, down / EDGE) : 0;
+  };
+  const tick = t => {
+    raf = 0; const v = y === null ? 0 : speed(); if (!v) return;
+    const d = v * Math.min(50, t - last) / 1000, from = el.scrollTop; last = t;
+    const to = Math.max(0, Math.min(max, from + (d < 0 ? Math.min(-1, d) : Math.max(1, d))));
+    if (to !== from) { el.scrollTop = to; onScroll(); }
+    raf = requestAnimationFrame(tick);
+  };
+  return { at(ny){ y = ny; if (!raf && speed()) { last = performance.now(); raf = requestAnimationFrame(tick); } }, stop(){ y = null; cancelAnimationFrame(raf); raf = 0; } };
+}
+// PC 끌기(HTML5 DnD): 목록 위쪽(탭·머리)으로 넘어가도 스크롤되게 document 에서 받는다. 목록 옆(영상 쪽)으로 나가면 멈춤
+let dndScroll = null, dndY = 0, dndIn = false, dndIdle = 0;
+function dndStop(){ clearTimeout(dndIdle); if (dndScroll) dndScroll.stop(); dndScroll = null; }
+document.addEventListener('dragover', e => {
+  if (dragFrom < 0) return;
+  const list = $('#list'), r = list.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right) { dndStop(); return; }
+  dndY = e.clientY; dndIn = list.contains(e.target);
+  dndScroll = dndScroll || edgeScroller(list.scrollHeight > list.clientHeight ? list : $('#side'), () => { if (dragFrom >= 0 && dndIn) dropTo = dropTarget(dndY, dragFrom); });
+  dndScroll.at(dndY);
+  clearTimeout(dndIdle); dndIdle = setTimeout(dndStop, 800);   // 창 밖으로 나가거나 dragend 를 못 받은 경우 (dragover 는 가만히 있어도 계속 옴)
+});
+document.addEventListener('drop', dndStop, true); document.addEventListener('dragend', dndStop, true);
 $('#list').addEventListener('dragover', e => { if (dragFrom < 0) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; dropTo = dropTarget(e.clientY, dragFrom); });
 $('#list').addEventListener('dragleave', e => { if (dragFrom >= 0 && !$('#list').contains(e.relatedTarget)) { clearDrop(); dropTo = -1; } });
 $('#list').addEventListener('drop', e => { if (dragFrom < 0) return; e.preventDefault(); const f = dragFrom, t = dropTo; dragFrom = -1; dropTo = -1; clearDrop(); if (t >= 0) moveItem(f, t); });
@@ -1732,16 +1770,15 @@ function attachGrip(d, i){
   grip.addEventListener('pointerdown', e => {
     e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch {}
     const scroller = list.scrollHeight > list.clientHeight ? list : $('#side');   // 폰은 #side 가 스크롤 컨테이너
-    const y0 = e.clientY, s0 = scroller.scrollTop; let to = i;
+    const y0 = e.clientY, s0 = scroller.scrollTop; let to = i, y = y0;
+    const place = () => { d.style.transform = `translateY(${y - y0 + (scroller.scrollTop - s0)}px)`; to = dropTarget(y, i); };
+    const edge = edgeScroller(scroller, place);
     d.classList.add('dragging');
     const move = ev => {
-      const y = ev.clientY;
-      d.style.transform = `translateY(${y - y0 + (scroller.scrollTop - s0)}px)`;
-      to = dropTarget(y, i);
-      const lr = scroller.getBoundingClientRect();
-      if (y < lr.top + 40) scroller.scrollTop -= 8; else if (y > lr.bottom - 40) scroller.scrollTop += 8;
+      y = ev.clientY; place(); edge.at(y);
     };
     const up = () => {
+      edge.stop();
       document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
       d.classList.remove('dragging'); d.style.transform = ''; clearDrop();
       d._swiped = true; setTimeout(() => { d._swiped = false; }, 300);   // 끌고 난 뒤의 click 으로 재생되지 않게
